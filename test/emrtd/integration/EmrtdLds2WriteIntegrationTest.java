@@ -1,5 +1,7 @@
 package card42.test;
 
+import card42.host.emrtd.tools.SampleData;
+
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.security.PrivateKey;
@@ -62,8 +64,8 @@ public final class EmrtdLds2WriteIntegrationTest {
     static void run(EmrtdTerminal terminal) throws Exception {
         Checks.check("SELECT Travel Records",
                 terminal.selectApplication(LdsFileUtil.AID_TRAVEL).getSW(), 0x9000);
-        Pace.Session pace = Pace.authenticate(terminal, EmrtdPersoExporter.DOCUMENT_NUMBER,
-                EmrtdPersoExporter.DATE_OF_BIRTH, EmrtdPersoExporter.DATE_OF_EXPIRY);
+        Pace.Session pace = Pace.authenticate(terminal, SampleData.DOCUMENT_NUMBER,
+                SampleData.DATE_OF_BIRTH, SampleData.DATE_OF_EXPIRY);
         terminal.setSecureMessaging(pace.secureMessaging());
         TaSupport.authenticate(terminal, pace, new java.security.SecureRandom());
 
@@ -72,7 +74,7 @@ public final class EmrtdLds2WriteIntegrationTest {
         byte[] certBytes = LdsReader.readRecord(terminal,
                 LdsFileUtil.sfi(LdsFileUtil.FID_CERTIFICATES), 1);
         CertificateRecord certificateRecord = (CertificateRecord) Lds2Record.parse(
-                "EF.Certificates (011A)", certBytes);
+                Lds2Record.Kind.CERTIFICATE, certBytes);
         Checks.check("EF.Certificates exposes the X.509 certificate",
                 certificateRecord.certificate != null);
         X509Certificate certificate = (X509Certificate) CertificateFactory.getInstance("X.509")
@@ -80,7 +82,7 @@ public final class EmrtdLds2WriteIntegrationTest {
 
         int certificateReference = Lds2CertificateStore.findOrAppend(
                 terminal, certificate, "travel",
-                CscaKeyStore.fromFiles(new File("perso/emrtd/csca.crt")));
+                CscaKeyStore.fromFiles(new File("perso/emrtd/csca.crt"))).reference;
         Checks.check("EF.Certificates dedup returns record 1",
                 certificateReference == 1);
 
@@ -115,7 +117,7 @@ public final class EmrtdLds2WriteIntegrationTest {
                 java.util.Arrays.equals(record, readBack));
 
         TravelRecord parsed = (TravelRecord) Lds2Record.parse(
-                "EF.EntryRecords (0101)", readBack);
+                Lds2Record.Kind.TRAVEL, readBack);
         Checks.check("structured Travel record is well formed", parsed.wellFormed);
         Checks.check("state was encoded", "SWE".equals(parsed.state));
         Checks.check("travel date was encoded", "20260701".equals(parsed.travelDate()));

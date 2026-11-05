@@ -58,7 +58,7 @@ public class IssuerAuth {
             // Next Transaction' flag set by an earlier CSU; applyCsu may set it
             // again from this CSU's b4 (EMV v4.4 Book 3 Annex C §C10).
             offlineRisk.clearGoOnlineNext();
-            applyCsu(apduBuffer, dataOffset, length, firstCdol, firstCdolLength);
+            applyCsu(apduBuffer, dataOffset, firstCdol, firstCdolLength);
         } else {
             protocolState.issuerAuthFailed();
         }
@@ -113,7 +113,7 @@ public class IssuerAuth {
             protocolState.issuerAuthSucceeded();
             offlineRisk.clearGoOnlineNext();
             protocolState.setLastOnlineATC(protocolState.getATC());
-            applyCsu(apduBuffer, OFFSET_CDATA, lc, firstCdol, firstCdolLength);
+            applyCsu(apduBuffer, OFFSET_CDATA, firstCdol, firstCdolLength);
             apdu.setOutgoingAndSend((short) 0, (short) 0); // 9000
         } else if (lc >= (short) 10
                 && arpc.verifyMethod1(apduBuffer, OFFSET_CDATA, lc)) {
@@ -138,11 +138,8 @@ public class IssuerAuth {
      * the Application/Card Block bits are honoured and the offline counters are
      * updated per the CSU 'Update Counters' bits (EMV v4.4 Book 3 Annex C §C10).
      */
-    private void applyCsu(byte[] data, short off, short len,
+    private void applyCsu(byte[] data, short off,
             byte[] firstCdol, short firstCdolLength) {
-        if (len < 8) {
-            return;
-        }
         protocolState.setCsuApplied();
         byte csu1 = data[(short) (off + 4)]; // CSU byte 1
         byte b = data[(short) (off + 5)]; // CSU byte 2

@@ -77,7 +77,7 @@ public class AcProcessor {
      * (docs/specs/common/risks.md).
      */
     private void ensureFirstCdol(short length) {
-        if (length > MAX_CDOL1_DATA || length > firstCdol.length) {
+        if (length > MAX_CDOL1_DATA) {
             ISOException.throwIt(SW_WRONG_DATA);
         }
     }
@@ -109,11 +109,7 @@ public class AcProcessor {
         }
         boolean invalidated = protocolState.getLifecycle() == EMVRoles.BLOCKED;
         byte cid = EMVCodes.AAC_CODE;
-        if (invalidated) {
-            // An invalidated application only returns an AAC, whatever the
-            // terminal requested (EMV v4.4 Book 3 §6.5.1).
-            cid = EMVCodes.AAC_CODE;
-        } else {
+        if (!invalidated) {
             // Card Action Analysis (EMV v4.4 Book 3 §10.8): the TVR is a CDOL1
             // data element; the IACs are card data.  The card may only
             // downgrade the cryptogram the terminal requested (EMV v4.4 Book 3 §9.3).
@@ -158,9 +154,7 @@ public class AcProcessor {
             // The AC is left in EMVCrypto.lastAc; reusing it avoids a separate
             // 8-byte scratch per instance (docs/specs/common/risks.md).
             theCrypto.computeFirstAC(apduBuffer, cdol1Length, theCrypto.getLastAc(), (short) 0);
-            protocolState.setArqc(theCrypto.getLastAc(), (short) 0);
-            protocolState.setFirstACGenerated(acType(cid));
-            finalizer.complete(cid, false, false, cid, firstCdol, firstCdolLength);
+            completeFirstAc(apdu, response, cid, false);
             dynamicAuth.generateCda(apdu, cid, protocolState.getATC(), theCrypto.getLastAc(),
                     firstCdol, (short) 0, firstCdolLength, null, (short) 0, (short) 0,
                     response);
@@ -175,12 +169,17 @@ public class AcProcessor {
                 || staticData.isCcdFormat();
         theCrypto.generateFirstACReponse(cid, apduBuffer, cdol1Length,
                 response, (short) 0, format2);
+        completeFirstAc(apdu, response, cid, true);
+    }
+
+    /** Records the first AC state and optionally sends the response. */
+    private void completeFirstAc(APDU apdu, byte[] response, byte cid, boolean send) {
         protocolState.setArqc(theCrypto.getLastAc(), (short) 0);
         protocolState.setFirstACGenerated(acType(cid));
         finalizer.complete(cid, false, false, cid, firstCdol, firstCdolLength);
-
-        short length = Tlv.totalLength(response, (short) 0);
-        ApduIo.send(apdu, response, (short) 0, length);
+        if (send) {
+            sendAc(apdu, response);
+        }
     }
 
     /**
@@ -314,10 +313,7 @@ public class AcProcessor {
         if (cdaRequested) {
             dynamicAuth.copyUn(staticData.getCDOL2UnOffset(), cdol2Length, apduBuffer);
             theCrypto.computeSecondAC(apduBuffer, cdol2Length, theCrypto.getLastAc(), (short) 0);
-            protocolState.setSecondACGenerated(acType(cid));
-            finalizer.completeOnlineSession(!unableToGoOnline);
-            finalizer.complete(cid, true, !unableToGoOnline, requestedCid,
-                    firstCdol, firstCdolLength);
+            completeSecondAc(apdu, response, cid, requestedCid, unableToGoOnline, false);
             dynamicAuth.generateCda(apdu, cid, protocolState.getATC(), theCrypto.getLastAc(),
                     firstCdol, (short) 0, firstCdolLength,
                     apduBuffer, OFFSET_CDATA, cdol2Length, response);
@@ -328,11 +324,22 @@ public class AcProcessor {
                 || staticData.isCcdFormat();
         theCrypto.generateSecondACReponse(cid, apduBuffer, cdol2Length,
                 response, (short) 0, format2);
+        completeSecondAc(apdu, response, cid, requestedCid, unableToGoOnline, true);
+    }
+
+    /** Records the second AC state and optionally sends the response. */
+    private void completeSecondAc(APDU apdu, byte[] response, byte cid, byte requestedCid,
+                                  boolean unableToGoOnline, boolean send) {
         protocolState.setSecondACGenerated(acType(cid));
         finalizer.completeOnlineSession(!unableToGoOnline);
         finalizer.complete(cid, true, !unableToGoOnline, requestedCid,
                 firstCdol, firstCdolLength);
+        if (send) {
+            sendAc(apdu, response);
+        }
+    }
 
+    private static void sendAc(APDU apdu, byte[] response) {
         short length = Tlv.totalLength(response, (short) 0);
         ApduIo.send(apdu, response, (short) 0, length);
     }

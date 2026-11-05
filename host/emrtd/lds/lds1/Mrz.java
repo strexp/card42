@@ -322,11 +322,6 @@ public final class Mrz {
         return s.substring(from, Math.min(to, s.length()));
     }
 
-    /** A short label for reports ("TD1", "TD2", "TD3"). */
-    public String layoutName() {
-        return layout.name();
-    }
-
     /** True when every check digit and date is valid. */
     public boolean fullyValid() {
         return status == ParseStatus.OK;

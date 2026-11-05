@@ -7,6 +7,7 @@ import java.util.Map;
 
 import card42.host.emrtd.lds.lds2.BiometricsRecord;
 import card42.host.emrtd.lds.lds2.CertificateRecord;
+import card42.host.emrtd.lds.lds2.Lds2File;
 import card42.host.emrtd.lds.lds2.Lds2Record;
 import card42.host.emrtd.lds.lds2.TravelRecord;
 import card42.host.emrtd.lds.lds2.VisaRecord;
@@ -40,7 +41,7 @@ final class Lds2SampleTest {
             for (Map.Entry<Integer, byte[]> transparent : entry.transparent.entrySet()) {
                 if (transparent.getKey() == 0x0201) {
                     BiometricsRecord record = (BiometricsRecord) Lds2Record.parse(
-                            "EF.Biometrics1 (0201)", transparent.getValue());
+                            Lds2Record.Kind.BIOMETRICS, transparent.getValue());
                     Asserts.check(record.wellFormed,
                             "biometrics EF uses 7F2E || 5F37 || 5F38");
                     Asserts.check(record.verify(signer.getPublicKey()),
@@ -50,9 +51,12 @@ final class Lds2SampleTest {
             }
             for (Map.Entry<Integer, List<byte[]>> group : entry.records.entrySet()) {
                 int fid = group.getKey();
-                String label = "EF." + Integer.toHexString(fid).toUpperCase();
+                Lds2File file = Lds2File.forFid(fid);
+                String label = file == null ? "EF." + Integer.toHexString(fid).toUpperCase()
+                        : file.label;
                 for (byte[] bytes : group.getValue()) {
-                    Lds2Record record = Lds2Record.parse(label, bytes);
+                    Lds2Record record = Lds2Record.parse(
+                            file == null ? Lds2Record.Kind.UNKNOWN : file.kind, bytes);
                     if (fid == 0x011A) {
                         CertificateRecord cert = (CertificateRecord) record;
                         Asserts.check(cert.wellFormed,

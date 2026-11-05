@@ -397,9 +397,86 @@ final class TransactionFlow {
     private void onlineOrOffline(Terminal terminal, TransactionRequest data, Issuer issuer,
             TransactionResultWriter result, boolean performCda, boolean firstCdaFailed)
             throws Exception {
+        OnlineDecision decision = decideSecondAc(data, issuer, result, performCda,
+                firstCdaFailed);
+        Authorization auth = decision.auth;
+        boolean approved = decision.approved;
+        byte secondP1 = decision.secondP1;
+
+        byte[] cdol2 = result.firstValue(EmvTags.CDOL2);
+        if (cdol2 == null) {
+            throw new IllegalStateException("record 1 has no CDOL2 (8D)");
+        }
+        data.unpredictableNumber = nextUn();
+        byte[] cdol2Data = TerminalDol.buildDolData(data, result, cdol2);
+        result.cdol2Data(cdol2Data);
+
+        // Issuer scripts tagged '71' are processed before the final GENERATE AC
+        // (EMV v4.4 Book 3 §10.10), so a card-side state change they cause (for
+        // example unblocking the offline PIN) can influence the second AC.
+        IssuerScriptProcessor.Result scriptsBefore = processScripts(
+                terminal, auth, EmvTags.ISSUER_SCRIPT_TEMPLATE_1, false);
+        if (scriptsBefore != null) {
+            Tsi.set(result.tsi(), Tsi.SCRIPT_PROCESSING_PERFORMED);
+        }
+
+        ResponseAPDU second = terminal.generateAc(secondP1, cdol2Data);
+        if (second.getSW() != 0x9000) {
+            throw new IllegalStateException("second GENERATE AC -> " + Sw.format(second.getSW()));
+        }
+        result.secondResponse(second.getData());
+        result.secondAc(Responses.parseAc(second));
+        result.secondCid(result.secondAc().cid);
+        boolean secondCdaFailed = verifySecondCda(data, result, performCda, cdol2Data);
+        reporter.info("  kernel second AC: " + ArcCodes.name(result.secondCid()));
+
+        // A CDA failure in conjunction with a GENERATE AC, an issuer decline,
+        // or a second AC that is an AAC means the terminal does not approve the
+        // transaction (EMV v4.4 Book 4 §6.3.2.1/§6.3.8).  A CDA failure detected
+        // before the final TAA (e.g. key recovery) only sets the TVR bit and
+        // lets Terminal Action Analysis decide (EMV v4.4 Book 4 §6.3.2.1), so
+        // result.cdaFailed() alone does not decline here.
+        noteAdvice(result, result.secondCid());
+        result.declined(firstCdaFailed || secondCdaFailed
+                || (auth != null && !approved)
+                || result.secondCid() == TerminalActionAnalysis.AAC
+                || result.serviceNotAllowed());
+        // The card's final decision declined a transaction the issuer had
+        // approved: the terminal must send a reversal when it supports online
+        // data capture (EMV v4.4 Book 4 §6.3.8/§12.1.8).
+        result.reversalRequired(auth != null && approved && result.declined());
+
+        // Issuer scripts tagged '72' are processed after the final GENERATE AC
+        // (EMV v4.4 Book 3 §10.10).
+        IssuerScriptProcessor.Result scriptsAfter = processScripts(
+                terminal, auth, EmvTags.ISSUER_SCRIPT_TEMPLATE_2, true);
+        if (scriptsAfter != null) {
+            Tsi.set(result.tsi(), Tsi.SCRIPT_PROCESSING_PERFORMED);
+        }
+        if (scriptsBefore != null || scriptsAfter != null) {
+            mergeScripts(result, scriptsBefore, scriptsAfter);
+            listener.onStep(KernelListener.Step.ISSUER_SCRIPT_PROCESSING, result);
+        }
+    }
+
+    /** The online decision and the second GENERATE AC P1 derived from it. */
+    private static final class OnlineDecision {
+        final Authorization auth;
+        final boolean approved;
+        final byte secondP1;
+
+        OnlineDecision(Authorization auth, boolean approved, byte secondP1) {
+            this.auth = auth;
+            this.approved = approved;
+            this.secondP1 = secondP1;
+        }
+    }
+
+    private OnlineDecision decideSecondAc(TransactionRequest data, Issuer issuer,
+            TransactionResultWriter result, boolean performCda, boolean firstCdaFailed)
+            throws Exception {
         Authorization auth = null;
         boolean approved = false;
-        boolean secondCdaFailed = false;
         byte secondP1;
         if (firstCdaFailed) {
             // CDA failed after an ARQC: the terminal immediately requests an
@@ -449,76 +526,29 @@ final class TransactionFlow {
                         : new byte[] { 0x59, 0x33 }); // 'Y3'
             }
         }
+        return new OnlineDecision(auth, approved, secondP1);
+    }
 
-        byte[] cdol2 = result.firstValue(EmvTags.CDOL2);
-        if (cdol2 == null) {
-            throw new IllegalStateException("record 1 has no CDOL2 (8D)");
+    /** Verifies the second CDA signature and returns true when it failed. */
+    private boolean verifySecondCda(TransactionRequest data, TransactionResultWriter result,
+            boolean performCda, byte[] cdol2Data) throws Exception {
+        if (!performCda || result.secondCid() == TerminalActionAnalysis.AAC) {
+            return false;
         }
-        data.unpredictableNumber = nextUn();
-        byte[] cdol2Data = TerminalDol.buildDolData(data, result, cdol2);
-        result.cdol2Data(cdol2Data);
-
-        // Issuer scripts tagged '71' are processed before the final GENERATE AC
-        // (EMV v4.4 Book 3 §10.10), so a card-side state change they cause (for
-        // example unblocking the offline PIN) can influence the second AC.
-        IssuerScriptProcessor.Result scriptsBefore = processScripts(
-                terminal, auth, EmvTags.ISSUER_SCRIPT_TEMPLATE_1, false);
-        if (scriptsBefore != null) {
-            Tsi.set(result.tsi(), Tsi.SCRIPT_PROCESSING_PERFORMED);
-        }
-
-        ResponseAPDU second = terminal.generateAc(secondP1, cdol2Data);
-        if (second.getSW() != 0x9000) {
-            throw new IllegalStateException("second GENERATE AC -> " + Sw.format(second.getSW()));
-        }
-        result.secondResponse(second.getData());
-        result.secondAc(Responses.parseAc(second));
-        result.secondCid(result.secondAc().cid);
-        if (performCda && result.secondCid() != TerminalActionAnalysis.AAC) {
-            byte[] recovered = oda.verifyCda(result.secondResponse(), result.cdol1Data(),
-                    cdol2Data, result.pdolData(), data.unpredictableNumber, result.iccKey(),
-                    result.secondCid() & 0xFF, result);
-            if (recovered != null) {
-                result.cdaPerformed(true);
-                if (result.secondAc().ac == null) {
-                    Responses.AcResponse secondResponse = result.secondAc();
-                    result.secondAc(new Responses.AcResponse(secondResponse.cid,
-                            secondResponse.atc, recovered, secondResponse.iad));
-                }
-            } else {
-                result.cdaFailed(true);
-                secondCdaFailed = true;
+        byte[] recovered = oda.verifyCda(result.secondResponse(), result.cdol1Data(),
+                cdol2Data, result.pdolData(), data.unpredictableNumber, result.iccKey(),
+                result.secondCid() & 0xFF, result);
+        if (recovered != null) {
+            result.cdaPerformed(true);
+            if (result.secondAc().ac == null) {
+                Responses.AcResponse secondResponse = result.secondAc();
+                result.secondAc(new Responses.AcResponse(secondResponse.cid,
+                        secondResponse.atc, recovered, secondResponse.iad));
             }
+            return false;
         }
-        reporter.info("  kernel second AC: " + ArcCodes.name(result.secondCid()));
-
-        // A CDA failure in conjunction with a GENERATE AC, an issuer decline,
-        // or a second AC that is an AAC means the terminal does not approve the
-        // transaction (EMV v4.4 Book 4 §6.3.2.1/§6.3.8).  A CDA failure detected
-        // before the final TAA (e.g. key recovery) only sets the TVR bit and
-        // lets Terminal Action Analysis decide (EMV v4.4 Book 4 §6.3.2.1), so
-        // result.cdaFailed() alone does not decline here.
-        noteAdvice(result, result.secondCid());
-        result.declined(firstCdaFailed || secondCdaFailed
-                || (auth != null && !approved)
-                || result.secondCid() == TerminalActionAnalysis.AAC
-                || result.serviceNotAllowed());
-        // The card's final decision declined a transaction the issuer had
-        // approved: the terminal must send a reversal when it supports online
-        // data capture (EMV v4.4 Book 4 §6.3.8/§12.1.8).
-        result.reversalRequired(auth != null && approved && result.declined());
-
-        // Issuer scripts tagged '72' are processed after the final GENERATE AC
-        // (EMV v4.4 Book 3 §10.10).
-        IssuerScriptProcessor.Result scriptsAfter = processScripts(
-                terminal, auth, EmvTags.ISSUER_SCRIPT_TEMPLATE_2, true);
-        if (scriptsAfter != null) {
-            Tsi.set(result.tsi(), Tsi.SCRIPT_PROCESSING_PERFORMED);
-        }
-        if (scriptsBefore != null || scriptsAfter != null) {
-            mergeScripts(result, scriptsBefore, scriptsAfter);
-            listener.onStep(KernelListener.Step.ISSUER_SCRIPT_PROCESSING, result);
-        }
+        result.cdaFailed(true);
+        return true;
     }
 
     /**

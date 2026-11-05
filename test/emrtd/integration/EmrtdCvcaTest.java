@@ -1,5 +1,7 @@
 package card42.test;
 
+import card42.host.emrtd.tools.SampleData;
+
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
@@ -12,7 +14,6 @@ import card42.host.emrtd.access.LdsReader;
 import card42.host.emrtd.access.Pace;
 import card42.host.emrtd.lds.common.CardAccess;
 import card42.host.emrtd.lds.common.LdsFileUtil;
-import card42.host.emrtd.tools.EmrtdPersoExporter;
 import card42.host.emrtd.transport.EmrtdTerminal;
 
 /**
@@ -68,8 +69,8 @@ public final class EmrtdCvcaTest {
 
         // PACE requests the CARs (DO'7F4C'); the card returns them as DO'87'.
         Pace.Session pace = Pace.authenticate(terminal,
-                EmrtdPersoExporter.DOCUMENT_NUMBER, EmrtdPersoExporter.DATE_OF_BIRTH,
-                EmrtdPersoExporter.DATE_OF_EXPIRY);
+                SampleData.DOCUMENT_NUMBER, SampleData.DATE_OF_BIRTH,
+                SampleData.DATE_OF_EXPIRY);
         terminal.setSecureMessaging(pace.secureMessaging());
         Checks.check("PACE established on LDS1", true);
 

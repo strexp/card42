@@ -13,15 +13,15 @@ import card42.host.common.cli.Args;
 import card42.host.common.cli.CliSupport;
 import card42.host.common.transport.TerminalSession;
 import card42.host.emrtd.access.ChipAuth;
-import card42.host.emrtd.access.lds2.Lds2CertificateStore;
 import card42.host.emrtd.access.LdsReader;
 import card42.host.emrtd.access.Pace;
-import card42.host.emrtd.lds.common.CardAccess;
-import card42.host.emrtd.lds.lds2.CertificateRecord;
-import card42.host.emrtd.lds.lds2.Lds2Record;
-import card42.host.emrtd.lds.lds2.Lds2VerificationView;
+import card42.host.emrtd.access.lds2.Lds2CertificateStore;
 import card42.host.emrtd.access.lds2.Lds2RecordWriter;
+import card42.host.emrtd.lds.common.CardAccess;
 import card42.host.emrtd.lds.common.LdsFileUtil;
+import card42.host.emrtd.lds.lds2.CertificateRecord;
+import card42.host.emrtd.lds.lds2.Lds2File;
+import card42.host.emrtd.lds.lds2.Lds2VerificationView;
 import card42.host.emrtd.pa.CscaKeyStore;
 import card42.host.emrtd.pa.Lds2Verifier;
 import card42.host.emrtd.report.PassportReport;
@@ -61,18 +61,29 @@ final class EmrtdLds2Command {
             return CliSupport.EXIT_OK;
         }
         parsed.requireNoPositionals();
+        Lds2App app = Lds2App.forOption(parsed.get("app", "travel"));
+        if (app == null) {
+            return CliSupport.fail("unknown LDS2 app: " + parsed.get("app", "travel"));
+        }
         String host = parsed.get("host", "socket:localhost:9025");
         int wait = Integer.parseInt(parsed.get("wait", "10"));
         if (wait < 0) {
             throw new IllegalArgumentException("-wait must be >= 0 seconds: " + wait);
         }
         boolean json = CliSupport.json(parsed);
-        String app = parsed.get("app", "travel");
         String doc = parsed.get("doc", null);
         String dob = parsed.get("dob", null);
         String doe = parsed.get("doe", null);
         String can = parsed.get("can", null);
-        String record = parsed.get("record", defaultRecord(app));
+        String recordOption = parsed.get("record", null);
+        Lds2RecordOption requestedRecord = recordOption == null
+                ? null : Lds2RecordOption.forOption(recordOption);
+        if (recordOption != null && requestedRecord == null) {
+            return CliSupport.fail("lds2 -app=" + app.option
+                    + " needs -record=entry|exit|visa|cert|all");
+        }
+        Lds2RecordOption record = requestedRecord != null
+                ? requestedRecord : app.defaultRecord();
         String taChain = parsed.get("ta-chain", null);
         String taKey = parsed.get("ta-key", null);
         String append = parsed.get("append", null);
@@ -88,40 +99,25 @@ final class EmrtdLds2Command {
         Lds2AppendSpec appendSpec = null;
         if (append != null) {
             try {
-                appendSpec = Lds2AppendSpec.parse(java.nio.file.Paths.get(append), app,
-                        tsKey, certRef, trust);
+                appendSpec = Lds2AppendSpec.parse(java.nio.file.Paths.get(append),
+                        tsKey, certRef);
             } catch (Exception e) {
                 return CliSupport.fail(e.getMessage());
             }
             record = parsed.has("record") ? record : null;
         }
 
-        String aid;
-        switch (app) {
-        case "travel":
-            aid = LdsFileUtil.AID_TRAVEL;
-            break;
-        case "visa":
-            aid = LdsFileUtil.AID_VISA;
-            break;
-        case "biometrics":
-            aid = LdsFileUtil.AID_BIOMETRICS;
-            break;
-        default:
-            return CliSupport.fail("unknown LDS2 app: " + app);
-        }
-
-        String validation = validate(parsed, app, record, doc, dob, doe, can, taChain, taKey,
-                appendSpec);
+        String validation = validate(parsed, app, requestedRecord, record, doc, dob, doe, can,
+                taChain, taKey, appendSpec);
         if (validation != null) {
             return CliSupport.fail(validation);
         }
 
         try (TerminalSession session = TerminalSession.open(host, wait, parsed.has("trace"), System.err)) {
             EmrtdTerminal terminal = new EmrtdTerminal(session.terminal);
-            ResponseAPDU selected = terminal.selectApplication(aid);
+            ResponseAPDU selected = terminal.selectApplication(app.aid);
             if (selected.getSW() != 0x9000) {
-                return CliSupport.failDeclined("SELECT " + aid + " -> " + sw(selected.getSW()));
+                return CliSupport.failDeclined("SELECT " + app.aid + " -> " + sw(selected.getSW()));
             }
 
             // EF.CardAccess is public and readable before PACE; it carries the
@@ -169,126 +165,136 @@ final class EmrtdLds2Command {
             }
 
             if (appendSpec != null) {
-                String label = labelForFid(appendSpec.fid);
-                if ("certificate".equals(appendSpec.type)) {
-                    if (trust == null) {
-                        return CliSupport.fail(
-                                "certificate append needs -csca=<CSCA certificate>");
-                    }
-                    int before = LdsReader.readAllRecords(terminal,
-                            LdsFileUtil.sfi(LdsFileUtil.FID_CERTIFICATES), 1).size();
-                    int reference = Lds2CertificateStore.findOrAppend(
-                            terminal, appendSpec.certificate, app, trust);
-                    CertificateRecord certificateRecord = Lds2Verifier.loadCertificateRecord(
-                            terminal, reference);
-                    Lds2Verifier.CertificateCheck check = Lds2Verifier.checkCertificate(
-                            Lds2Verifier.x509(certificateRecord.certificate),
-                            certificateRecord, app, trust);
-                    if (!check.profileValid || !check.trusted) {
-                        return CliSupport.failDeclined("written LDS2 certificate is not conformant: "
-                                + String.join("; ", check.problems));
-                    }
-                    status(json, (reference > before ? "Appended" : "Reused")
-                            + " certificate record #" + reference + " ("
-                            + certificateRecord.raw().length + " B) in 011A; signer "
-                            + check.subject + " (profile OK, trust OK)");
-                } else {
-                    CertificateRecord signerRecord = Lds2Verifier.loadCertificateRecord(
-                            terminal, appendSpec.certificateReference);
-                    if (signerRecord == null) {
-                        return CliSupport.failDeclined("5F38 references missing EF.Certificates record "
-                                + appendSpec.certificateReference);
-                    }
-                    X509Certificate signer = Lds2Verifier.x509(signerRecord.certificate);
-                    Lds2Verifier.CertificateCheck check = Lds2Verifier.checkCertificate(
-                            signer, signerRecord, app, trust);
-                    if (!check.profileValid || (trust != null && !check.trusted)) {
-                        return CliSupport.failDeclined("LDS2 signer certificate rejected: "
-                                + String.join("; ", check.problems));
-                    }
-                    if (!appendSpec.keyMatches(signer)) {
-                        return CliSupport.failDeclined("the -ts-key does not match EF.Certificates record "
-                                + appendSpec.certificateReference);
-                    }
-                    status(json, "Signer certificate: " + check.subject
-                            + " (profile OK, trust=" + check.trusted + ")");
-                    int before = 0;
-                    if ("biometrics".equals(appendSpec.type)) {
-                        Lds2RecordWriter.writeBiometrics(terminal, appendSpec.fid,
-                                appendSpec.record);
-                    } else {
-                        before = LdsReader.readAllRecords(terminal,
-                                LdsFileUtil.sfi(appendSpec.fid), 1).size();
-                        Lds2RecordWriter.append(terminal, appendSpec.fid, appendSpec.record);
-                    }
-                    byte[] written = "biometrics".equals(appendSpec.type)
-                            ? LdsReader.read(terminal, appendSpec.fid)
-                            : LdsReader.readRecord(terminal, LdsFileUtil.sfi(appendSpec.fid),
-                                    before + 1);
-                    Lds2Verifier.Verification verification = Lds2Verifier.verifyRecord(
-                            written, label, signer, signerRecord, app, trust);
-                    if (!verification.signatureValid || verification.certificate == null
-                            || !verification.certificate.profileValid
-                            || (trust != null && !verification.certificate.trusted)) {
-                        return CliSupport.failDeclined("written record failed LDS2 verification: "
-                                + String.join("; ", verification.problems));
-                    }
-                    status(json, "Written record signature: valid (signer "
-                            + verification.certificate.subject + ", trust="
-                            + verification.certificate.trusted + ")");
-                    status(json, "Appended " + appendSpec.type + " record ("
-                            + appendSpec.record.length + " B) to "
-                            + String.format("%04X", appendSpec.fid));
+                Integer code = append(terminal, app, appendSpec, json, trust);
+                if (code != null) {
+                    return code;
                 }
                 if (record == null) {
                     return CliSupport.EXIT_OK;
                 }
             }
 
-            Map<String, List<byte[]>> groups = readGroups(terminal, app, record);
-            Map<String, List<Lds2Verifier.Verification>> verification =
-                    Lds2Verifier.verifyGroups(terminal, groups, app, trust);
-            Map<String, List<Lds2VerificationView>> views =
-                    new LinkedHashMap<String, List<Lds2VerificationView>>();
-            for (Map.Entry<String, List<Lds2Verifier.Verification>> group
-                    : verification.entrySet()) {
-                List<Lds2VerificationView> groupViews =
-                        new java.util.ArrayList<Lds2VerificationView>();
-                for (Lds2Verifier.Verification result : group.getValue()) {
-                    groupViews.add(result.view());
-                }
-                views.put(group.getKey(), groupViews);
-            }
-            System.out.print(json ? PassportReport.lds2Json(cardAccess, groups, views)
-                    : PassportReport.lds2Text(cardAccess, groups, views));
+            printRecords(terminal, app, record, cardAccess, json, trust);
             return CliSupport.EXIT_OK;
         }
+    }
+
+    /** Writes one structured record and verifies the read-back. */
+    private static Integer append(EmrtdTerminal terminal, Lds2App app,
+                                  Lds2AppendSpec appendSpec, boolean json,
+                                  CscaKeyStore trust) throws Exception {
+        if (appendSpec.type == Lds2AppendSpec.Type.CERTIFICATE) {
+            if (trust == null) {
+                return CliSupport.fail(
+                        "certificate append needs -csca=<CSCA certificate>");
+            }
+            Lds2CertificateStore.Result stored = Lds2CertificateStore.findOrAppend(
+                    terminal, appendSpec.certificate, app.option, trust);
+            status(json, (stored.appended ? "Appended" : "Reused")
+                    + " certificate record #" + stored.reference + " ("
+                    + stored.record.raw().length + " B) in 011A; signer "
+                    + stored.check.subject + " (profile OK, trust OK)");
+            return null;
+        }
+
+        CertificateRecord signerRecord = Lds2Verifier.loadCertificateRecord(
+                terminal, appendSpec.certificateReference);
+        if (signerRecord == null) {
+            return CliSupport.failDeclined("5F38 references missing EF.Certificates record "
+                    + appendSpec.certificateReference);
+        }
+        X509Certificate signer = Lds2Verifier.x509(signerRecord.certificate);
+        Lds2Verifier.CertificateCheck check = Lds2Verifier.checkCertificate(
+                signer, signerRecord, app.option, trust);
+        if (!check.profileValid || (trust != null && !check.trusted)) {
+            return CliSupport.failDeclined("LDS2 signer certificate rejected: "
+                    + String.join("; ", check.problems));
+        }
+        if (!appendSpec.keyMatches(signer)) {
+            return CliSupport.failDeclined("the -ts-key does not match EF.Certificates record "
+                    + appendSpec.certificateReference);
+        }
+        status(json, "Signer certificate: " + check.subject
+                + " (profile OK, trust=" + check.trusted + ")");
+
+        int before = 0;
+        if (appendSpec.type == Lds2AppendSpec.Type.BIOMETRICS) {
+            Lds2RecordWriter.writeBiometrics(terminal, appendSpec.file.fid,
+                    appendSpec.record);
+        } else {
+            before = LdsReader.readAllRecords(terminal,
+                    LdsFileUtil.sfi(appendSpec.file.fid), 1).size();
+            Lds2RecordWriter.append(terminal, appendSpec.file.fid, appendSpec.record);
+        }
+        byte[] written = appendSpec.type == Lds2AppendSpec.Type.BIOMETRICS
+                ? LdsReader.read(terminal, appendSpec.file.fid)
+                : LdsReader.readRecord(terminal, LdsFileUtil.sfi(appendSpec.file.fid),
+                        before + 1);
+        Lds2Verifier.Verification verification = Lds2Verifier.verifyRecord(
+                written, appendSpec.file, signer, signerRecord, app.option, trust);
+        if (!verification.signatureValid || verification.certificate == null
+                || !verification.certificate.profileValid
+                || (trust != null && !verification.certificate.trusted)) {
+            return CliSupport.failDeclined("written record failed LDS2 verification: "
+                    + String.join("; ", verification.problems));
+        }
+        status(json, "Written record signature: valid (signer "
+                + verification.certificate.subject + ", trust="
+                + verification.certificate.trusted + ")");
+        status(json, "Appended " + appendSpec.type.option + " record ("
+                + appendSpec.record.length + " B) to "
+                + String.format("%04X", appendSpec.file.fid));
+        return null;
+    }
+
+    /** Reads and prints the selected record EF(s). */
+    private static void printRecords(EmrtdTerminal terminal, Lds2App app,
+                                     Lds2RecordOption record, CardAccess cardAccess,
+                                     boolean json, CscaKeyStore trust) throws Exception {
+        Map<Lds2File, List<byte[]>> groups = readGroups(terminal, app, record);
+        Map<Lds2File, List<Lds2Verifier.Verification>> verification =
+                Lds2Verifier.verifyGroups(terminal, groups, app.option, trust);
+        Map<Lds2File, List<Lds2VerificationView>> views =
+                new LinkedHashMap<Lds2File, List<Lds2VerificationView>>();
+        for (Map.Entry<Lds2File, List<Lds2Verifier.Verification>> group
+                : verification.entrySet()) {
+            List<Lds2VerificationView> groupViews =
+                    new java.util.ArrayList<Lds2VerificationView>();
+            for (Lds2Verifier.Verification result : group.getValue()) {
+                groupViews.add(result.view());
+            }
+            views.put(group.getKey(), groupViews);
+        }
+        System.out.print(json ? PassportReport.lds2Json(cardAccess, groups, views)
+                : PassportReport.lds2Text(cardAccess, groups, views));
     }
 
     /**
      * Validates the option combination before the transport is opened, so a
      * usage error does not require a card and the CLI tests can cover it.
      */
-    private static String validate(Args parsed, String app, String record, String doc,
+    private static String validate(Args parsed, Lds2App app,
+                                   Lds2RecordOption requestedRecord,
+                                   Lds2RecordOption record, String doc,
                                    String dob, String doe, String can, String taChain,
                                    String taKey, Lds2AppendSpec appendSpec) {
-        boolean biometrics = "biometrics".equals(app);
         if (appendSpec != null) {
-            if (!appendTypeMatches(app, appendSpec.type)) {
-                return "lds2 -app=" + app + " cannot append a " + appendSpec.type + " record";
+            if (!app.supports(appendSpec.type)) {
+                return "lds2 -app=" + app.option + " cannot append a "
+                        + appendSpec.type.option + " record";
             }
-            if ("certificate".equals(appendSpec.type) && parsed.get("csca", null) == null) {
+            if (appendSpec.type == Lds2AppendSpec.Type.CERTIFICATE
+                    && parsed.get("csca", null) == null) {
                 return "certificate append needs -csca=<CSCA certificate>";
             }
         }
-        if (biometrics) {
-            if (record != null) {
+        if (app == Lds2App.BIOMETRICS) {
+            if (requestedRecord != null) {
                 return "lds2 -app=biometrics has no record EF (-record is only for travel/visa)";
             }
-        } else if (record != null && appendSpec == null && !validRecord(app, record)) {
-            return "lds2 -app=" + app + " needs -record=entry|exit|visa|cert|all";
-        } else if (record != null && appendSpec != null && !validRecord(app, record)) {
-            return "lds2 -app=" + app + " needs -record=entry|exit|visa|cert|all";
+        } else if (requestedRecord != null
+                && (record == null || !app.supports(record))) {
+            return "lds2 -app=" + app.option + " needs -record=entry|exit|visa|cert|all";
         }
         if (!parsed.has("pace") && can == null) {
             return "lds2 needs PACE: use -pace with -doc/-dob/-doe, or -can=<CAN>";
@@ -306,17 +312,6 @@ final class EmrtdLds2Command {
         return null;
     }
 
-    private static boolean appendTypeMatches(String app, String type) {
-        if ("travel".equals(app)) {
-            return "entry".equals(type) || "exit".equals(type) || "certificate".equals(type);
-        }
-        if ("visa".equals(app)) {
-            return "visa".equals(type) || "certificate".equals(type);
-        }
-        return "biometrics".equals(app)
-                && ("biometrics".equals(type) || "certificate".equals(type));
-    }
-
     private static int parseCertRef(String value) {
         try {
             return Integer.parseInt(value);
@@ -325,78 +320,26 @@ final class EmrtdLds2Command {
         }
     }
 
-    private static boolean validRecord(String app, String record) {
-        if (record == null) {
-            return false;
-        }
-        if ("travel".equals(app)) {
-            return "entry".equals(record) || "exit".equals(record)
-                    || "cert".equals(record) || "all".equals(record);
-        }
-        if ("visa".equals(app)) {
-            return "visa".equals(record) || "cert".equals(record) || "all".equals(record);
-        }
-        return false;
-    }
-
-    private static String defaultRecord(String app) {
-        if ("travel".equals(app)) {
-            return "entry";
-        }
-        if ("visa".equals(app)) {
-            return "visa";
-        }
-        return null;
-    }
-
-    private static Map<String, List<byte[]>> readGroups(EmrtdTerminal terminal, String app,
-                                                        String record) throws Exception {
-        Map<String, List<byte[]>> groups = new LinkedHashMap<>();
-        if ("biometrics".equals(app)) {
+    private static Map<Lds2File, List<byte[]>> readGroups(EmrtdTerminal terminal,
+                                                          Lds2App app,
+                                                          Lds2RecordOption record)
+            throws Exception {
+        Map<Lds2File, List<byte[]>> groups = new LinkedHashMap<Lds2File, List<byte[]>>();
+        if (app == Lds2App.BIOMETRICS) {
             // EF.Biometrics is a transparent EF (Doc 9303-10 §5.3.3), not a
             // record EF: report its bytes as a single entry.
-            groups.put("EF.Biometrics1 (0201)", java.util.Collections.singletonList(
-                    LdsReader.read(terminal, LdsFileUtil.FID_BIOMETRICS)));
+            groups.put(Lds2File.BIOMETRICS, java.util.Collections.singletonList(
+                    LdsReader.read(terminal, Lds2File.BIOMETRICS.fid)));
             return groups;
         }
-        if ("travel".equals(app)) {
-            if ("entry".equals(record) || "all".equals(record)) {
-                addRecords(groups, "EF.EntryRecords (0101)", terminal, LdsFileUtil.FID_RECORDS);
+        for (Lds2File file : Lds2File.values()) {
+            if (!app.supports(file) || !record.includes(file)) {
+                continue;
             }
-            if ("exit".equals(record) || "all".equals(record)) {
-                addRecords(groups, "EF.ExitRecords (0102)", terminal,
-                        LdsFileUtil.FID_EXIT_RECORDS);
-            }
-        } else if ("visa".equals(app) && ("visa".equals(record) || "all".equals(record))) {
-            addRecords(groups, "EF.VisaRecords (0103)", terminal, LdsFileUtil.FID_VISA_RECORDS);
-        }
-        if ("cert".equals(record) || "all".equals(record)) {
-            addRecords(groups, "EF.Certificates (011A)", terminal,
-                    LdsFileUtil.FID_CERTIFICATES);
+            groups.put(file, LdsReader.readAllRecords(terminal,
+                    LdsFileUtil.sfi(file.fid), 1));
         }
         return groups;
-    }
-
-    private static void addRecords(Map<String, List<byte[]>> groups, String label,
-                                   EmrtdTerminal terminal, int fid) throws Exception {
-        groups.put(label, LdsReader.readAllRecords(terminal, LdsFileUtil.sfi(fid), 1));
-    }
-
-    private static String labelForFid(int fid) {
-        switch (fid) {
-        case LdsFileUtil.FID_RECORDS:
-            return "EF.EntryRecords (0101)";
-        case LdsFileUtil.FID_EXIT_RECORDS:
-            return "EF.ExitRecords (0102)";
-        case LdsFileUtil.FID_VISA_RECORDS:
-            return "EF.VisaRecords (0103)";
-        case LdsFileUtil.FID_CERTIFICATES:
-            return "EF.Certificates (011A)";
-        case LdsFileUtil.FID_BIOMETRICS:
-            return "EF.Biometrics1 (0201)";
-        default:
-            return String.format("EF.%04X", fid);
-        }
     }
 
     private static String sw(int sw) {

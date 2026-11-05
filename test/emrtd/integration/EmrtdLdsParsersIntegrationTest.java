@@ -1,5 +1,7 @@
 package card42.test;
 
+import card42.host.emrtd.tools.SampleData;
+
 import java.security.SecureRandom;
 
 import javax.smartcardio.Card;
@@ -26,7 +28,6 @@ import card42.host.emrtd.lds.lds1.Dg5;
 import card42.host.emrtd.lds.lds1.Dg7;
 import card42.host.emrtd.lds.lds1.Dg8;
 import card42.host.emrtd.lds.lds1.Dg9;
-import card42.host.emrtd.tools.EmrtdPersoExporter;
 import card42.host.emrtd.transport.EmrtdTerminal;
 
 /**
@@ -67,8 +68,8 @@ public final class EmrtdLdsParsersIntegrationTest {
     static void run(EmrtdTerminal terminal) throws Exception {
         Checks.check("SELECT LDS1", terminal.selectLds1().getSW(), 0x9000);
 
-        Pace.Session pace = Pace.authenticate(terminal, EmrtdPersoExporter.DOCUMENT_NUMBER,
-                EmrtdPersoExporter.DATE_OF_BIRTH, EmrtdPersoExporter.DATE_OF_EXPIRY);
+        Pace.Session pace = Pace.authenticate(terminal, SampleData.DOCUMENT_NUMBER,
+                SampleData.DATE_OF_BIRTH, SampleData.DATE_OF_EXPIRY);
         terminal.setSecureMessaging(pace.secureMessaging());
         TaSupport.authenticate(terminal, pace, new SecureRandom());
         Checks.check("PACE + Chip + Terminal Authentication", true);
@@ -77,7 +78,7 @@ public final class EmrtdLdsParsersIntegrationTest {
         Dg1 dg1 = Dg1.parse(dg1Bytes);
         Checks.check("DG1 MRZ is valid", dg1.status() == ParseStatus.OK);
         Checks.check("DG1 document number",
-                EmrtdPersoExporter.DOCUMENT_NUMBER.equals(dg1.documentNumber));
+                SampleData.DOCUMENT_NUMBER.equals(dg1.documentNumber));
 
         byte[] dg2Bytes = LdsReader.read(terminal, LdsFileUtil.dgFid(2));
         Dg2 dg2 = Dg2.parse(dg2Bytes);

@@ -1,9 +1,7 @@
 package card42.host.emrtd.pa;
 
-import java.io.ByteArrayInputStream;
 import java.math.BigInteger;
 import java.security.cert.CertificateExpiredException;
-import java.security.cert.CertificateFactory;
 import java.security.cert.CertificateNotYetValidException;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
@@ -16,7 +14,6 @@ import java.util.Set;
 import javax.naming.ldap.LdapName;
 import javax.naming.ldap.Rdn;
 
-import card42.host.common.codec.Der;
 import card42.host.common.util.Hex;
 import card42.host.emrtd.lds.lds2.CertificateRecord;
 

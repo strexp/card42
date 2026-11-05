@@ -1,5 +1,7 @@
 package card42.test;
 
+import card42.host.emrtd.tools.SampleData;
+
 import card42.host.emrtd.lds.security.*;
 
 import java.io.ByteArrayOutputStream;
@@ -21,7 +23,6 @@ import card42.host.emrtd.lds.security.ChipAuthenticationPublicKeyInfo;
 import card42.host.emrtd.lds.common.LdsFileUtil;
 import card42.host.emrtd.lds.lds1.Dg;
 import card42.host.emrtd.lds.common.LdsSecurityObject;
-import card42.host.emrtd.lds.security.PaceInfo;
 import card42.host.emrtd.lds.security.SecurityInfo;
 import card42.host.emrtd.lds.common.Sod;
 import card42.host.emrtd.lds.security.UnknownSecurityInfo;
@@ -174,7 +175,7 @@ final class EmrtdCardAccessTest {
     }
 
     private static void passiveAuthenticationTamper() throws Exception {
-        byte[] dg1 = tlv(0x61, tlv(0x5F1F, (EmrtdPersoExporter.LINE1 + EmrtdPersoExporter.LINE2)
+        byte[] dg1 = tlv(0x61, tlv(0x5F1F, (SampleData.LINE1 + SampleData.LINE2)
                 .getBytes(java.nio.charset.StandardCharsets.US_ASCII)));
         byte[] dg15 = Hex.parse("6F00");
         java.util.Map<Integer, byte[]> hashes = new java.util.LinkedHashMap<Integer, byte[]>();
@@ -238,7 +239,7 @@ final class EmrtdCardAccessTest {
      * the mandatory contentType signed attribute (RFC 5652 §5.3/§5.4).
      */
     private static void passiveAuthenticationSignerSelection() throws Exception {
-        byte[] dg1 = tlv(0x61, tlv(0x5F1F, (EmrtdPersoExporter.LINE1 + EmrtdPersoExporter.LINE2)
+        byte[] dg1 = tlv(0x61, tlv(0x5F1F, (SampleData.LINE1 + SampleData.LINE2)
                 .getBytes(java.nio.charset.StandardCharsets.US_ASCII)));
         java.util.Map<Integer, byte[]> hashes = new java.util.LinkedHashMap<Integer, byte[]>();
         hashes.put(1, MessageDigest.getInstance("SHA-256").digest(dg1));
@@ -290,7 +291,7 @@ final class EmrtdCardAccessTest {
      * applied to the JDK verifier.
      */
     private static void passiveAuthenticationPss() throws Exception {
-        byte[] dg1 = tlv(0x61, tlv(0x5F1F, (EmrtdPersoExporter.LINE1 + EmrtdPersoExporter.LINE2)
+        byte[] dg1 = tlv(0x61, tlv(0x5F1F, (SampleData.LINE1 + SampleData.LINE2)
                 .getBytes(java.nio.charset.StandardCharsets.US_ASCII)));
         java.util.Map<Integer, byte[]> hashes = new java.util.LinkedHashMap<Integer, byte[]>();
         hashes.put(1, MessageDigest.getInstance("SHA-256").digest(dg1));

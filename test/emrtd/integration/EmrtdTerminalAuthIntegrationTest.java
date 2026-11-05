@@ -1,5 +1,7 @@
 package card42.test;
 
+import card42.host.emrtd.tools.SampleData;
+
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.List;
@@ -15,7 +17,6 @@ import card42.host.emrtd.access.Pace;
 import card42.host.emrtd.lds.common.CardAccess;
 import card42.host.emrtd.lds.common.LdsFileUtil;
 import card42.host.emrtd.access.LdsReader;
-import card42.host.emrtd.tools.EmrtdPersoExporter;
 import card42.host.emrtd.transport.EmrtdTerminal;
 
 /**
@@ -70,8 +71,8 @@ public final class EmrtdTerminalAuthIntegrationTest {
                 LdsReader.CHUNK);
         Checks.check("READ RECORD before PACE -> 6982", beforePace.getSW(), 0x6982);
 
-        Pace.Session pace = Pace.authenticate(terminal, EmrtdPersoExporter.DOCUMENT_NUMBER,
-                EmrtdPersoExporter.DATE_OF_BIRTH, EmrtdPersoExporter.DATE_OF_EXPIRY);
+        Pace.Session pace = Pace.authenticate(terminal, SampleData.DOCUMENT_NUMBER,
+                SampleData.DATE_OF_BIRTH, SampleData.DATE_OF_EXPIRY);
         terminal.setSecureMessaging(pace.secureMessaging());
         Checks.check("PACE established on the Travel application", true);
 

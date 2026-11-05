@@ -1,6 +1,5 @@
 package card42.test;
 
-import java.util.Arrays;
 
 import javax.smartcardio.Card;
 import javax.smartcardio.CardTerminal;

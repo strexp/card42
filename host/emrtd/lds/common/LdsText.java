@@ -92,15 +92,4 @@ public final class LdsText {
         return new Decoded(new String(bytes, StandardCharsets.ISO_8859_1), "ISO-8859-1", true);
     }
 
-    /** A copy of {@code bytes} with trailing zero bytes removed (BCD padding). */
-    public static byte[] trimTrailingZeros(byte[] bytes) {
-        if (bytes == null) {
-            return null;
-        }
-        int end = bytes.length;
-        while (end > 0 && bytes[end - 1] == 0) {
-            end--;
-        }
-        return java.util.Arrays.copyOfRange(bytes, 0, end);
-    }
 }

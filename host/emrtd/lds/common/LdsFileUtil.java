@@ -122,24 +122,6 @@ public final class LdsFileUtil {
         return cursor.encoded();
     }
 
-    /** The FID of an elementary file by its outer tag, or 0. */
-    public static int fidForTag(int tag) {
-        switch (tag) {
-        case 0x61:
-            return FID_DG1;
-        case 0x75:
-            return FID_DG2;
-        case 0x6F:
-            return FID_DG15;
-        case 0x60:
-            return FID_COM;
-        case 0x77:
-            return FID_SOD;
-        default:
-            return 0;
-        }
-    }
-
     /** The data group number of an outer tag (1-16), or 0. */
     public static int dgForTag(int tag) {
         for (int dg = 1; dg <= 16; dg++) {

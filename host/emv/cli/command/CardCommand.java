@@ -8,13 +8,11 @@ import javax.smartcardio.ResponseAPDU;
 import card42.host.common.codec.Tags;
 import card42.host.emv.crypto.AcCrypto;
 import card42.host.emv.crypto.ScriptSession;
-import card42.host.emv.kernel.data.TransactionRequest;
 import card42.host.emv.lib.Terminal;
 import card42.host.common.transport.TerminalSession;
 import card42.host.common.cli.Args;
 import card42.host.common.cli.CliSupport;
 import card42.host.common.util.Hex;
-import card42.host.common.util.Sw;
 
 /**
  * The {@code card} command family (docs/specs/common/toolchain.md §7.1): card-side

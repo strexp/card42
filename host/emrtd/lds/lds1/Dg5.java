@@ -65,19 +65,11 @@ public final class Dg5 implements LdsDataGroup {
             issues.add(LdsIssue.warn(LdsIssue.Code.MISSING_MANDATORY, 5, 0,
                     "DG5 has no displayed portrait (5F40)"));
         } else {
-            status = hasProblems(issues) ? ParseStatus.PARTIAL : ParseStatus.OK;
+            status = LdsIssue.hasProblems(issues) ? ParseStatus.PARTIAL : ParseStatus.OK;
         }
         return new Dg5(dg5, portraits, declared, status, issues);
     }
 
-    private static boolean hasProblems(List<LdsIssue> issues) {
-        for (LdsIssue issue : issues) {
-            if (issue.severity != LdsIssue.Severity.INFO) {
-                return true;
-            }
-        }
-        return false;
-    }
 
     @Override
     public int dg() {

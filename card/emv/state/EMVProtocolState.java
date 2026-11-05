@@ -3,7 +3,6 @@ package card42.emv;
 import card42.common.*;
 
 import static javacard.framework.ISO7816.*;
-import javacard.framework.ISOException;
 import javacard.framework.Util;
 
 /* Class to track the transient - ie. "session" - state of the EMV protocol,
@@ -245,11 +244,6 @@ public class EMVProtocolState {
 	}
 
 	public void setPdolData(byte[] buf, short off, short len) {
-		if (len < 0 || len > MAX_PDOL_DATA) {
-			// Defensive backstop: the GPO handler already refuses an over-long
-			// expansion with 6985 via pdolFits() (docs/specs/common/toolchain.md §6).
-			ISOException.throwIt(SW_WRONG_LENGTH);
-		}
 		if (len == 0) {
 			// No PDOL data: keep the shared buffer untouched
 			// (docs/specs/common/risks.md).

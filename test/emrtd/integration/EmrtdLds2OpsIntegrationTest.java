@@ -1,5 +1,7 @@
 package card42.test;
 
+import card42.host.emrtd.tools.SampleData;
+
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.security.PrivateKey;
@@ -219,7 +221,7 @@ public final class EmrtdLds2OpsIntegrationTest {
         X509Certificate alternate = EmrtdPersoExporter.loadCertificate(
                 "perso/emrtd/lds2-alt.crt");
         int alternateReference = Lds2CertificateStore.findOrAppend(terminal, alternate,
-                "travel", trust);
+                "travel", trust).reference;
         Checks.check("new LDS2 Signer certificate is appended or reused after record 1",
                 alternateReference >= 2);
         byte[] alternateRecordBytes = LdsReader.readRecord(terminal,
@@ -463,8 +465,8 @@ public final class EmrtdLds2OpsIntegrationTest {
         Checks.check("SELECT Travel Records for the restricted TA",
                 terminal.selectApplication(LdsFileUtil.AID_TRAVEL).getSW(), 0x9000);
         SecureRandom random = new SecureRandom();
-        Pace.Session pace = Pace.authenticate(terminal, EmrtdPersoExporter.DOCUMENT_NUMBER,
-                EmrtdPersoExporter.DATE_OF_BIRTH, EmrtdPersoExporter.DATE_OF_EXPIRY);
+        Pace.Session pace = Pace.authenticate(terminal, SampleData.DOCUMENT_NUMBER,
+                SampleData.DATE_OF_BIRTH, SampleData.DATE_OF_EXPIRY);
         terminal.setSecureMessaging(pace.secureMessaging());
         TaSupport.authenticate(terminal, pace, random,
                 TaChain.demo(random, (byte) 0x01));
@@ -507,8 +509,8 @@ public final class EmrtdLds2OpsIntegrationTest {
             throws Exception {
         Checks.check("SELECT " + label + " Records",
                 terminal.selectApplication(aid).getSW(), 0x9000);
-        Pace.Session pace = Pace.authenticate(terminal, EmrtdPersoExporter.DOCUMENT_NUMBER,
-                EmrtdPersoExporter.DATE_OF_BIRTH, EmrtdPersoExporter.DATE_OF_EXPIRY);
+        Pace.Session pace = Pace.authenticate(terminal, SampleData.DOCUMENT_NUMBER,
+                SampleData.DATE_OF_BIRTH, SampleData.DATE_OF_EXPIRY);
         terminal.setSecureMessaging(pace.secureMessaging());
         Checks.check("PACE established on " + label, true);
         TaSupport.authenticate(terminal, pace, new SecureRandom());

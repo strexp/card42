@@ -10,7 +10,6 @@ import card42.host.common.crypto.AesCmac;
 import card42.host.common.crypto.Iso9797;
 import card42.host.common.crypto.RsaRecovery;
 import card42.host.common.util.Bytes;
-import card42.host.common.util.Hex;
 import card42.host.common.util.Iso9564;
 
 /**

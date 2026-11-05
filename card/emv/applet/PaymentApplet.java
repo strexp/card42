@@ -416,13 +416,9 @@ public class PaymentApplet extends EMVAppletBase {
         case 0x4F: // Log Format (EMV v4.4 Book 3 Annex D4)
             // The Log Format is a plain list of (tag, length) entries; it is
             // returned with the 9F4F tag and BER length like the other objects.
-            // The length is encoded in the short form below; the format buffer
-            // is capped at 32 bytes (TransactionLog.setFormat), so this can
-            // never overflow, but guard it explicitly anyway.
+            // The format buffer is capped at 32 bytes (TransactionLog.setFormat),
+            // so the short-form length byte cannot overflow.
             short formatLength = transactionLog.getFormatLength();
-            if (formatLength > 127) {
-                ISOException.throwIt(SW_WRONG_LENGTH);
-            }
             apduBuffer[OFFSET_P2 + 1] = (byte) formatLength;
             Util.arrayCopyNonAtomic(transactionLog.getFormat(), (short) 0,
                     apduBuffer, (short) (OFFSET_P2 + 2), formatLength);

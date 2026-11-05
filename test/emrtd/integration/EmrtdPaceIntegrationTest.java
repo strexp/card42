@@ -1,5 +1,7 @@
 package card42.test;
 
+import card42.host.emrtd.tools.SampleData;
+
 import javax.smartcardio.Card;
 import javax.smartcardio.CardTerminal;
 import javax.smartcardio.CommandAPDU;
@@ -13,7 +15,6 @@ import card42.host.emrtd.access.Pace;
 import card42.host.emrtd.lds.lds1.Dg1;
 import card42.host.emrtd.lds.common.LdsFileUtil;
 import card42.host.emrtd.access.LdsReader;
-import card42.host.emrtd.tools.EmrtdPersoExporter;
 import card42.host.emrtd.transport.EmrtdTerminal;
 
 /**
@@ -38,8 +39,8 @@ public final class EmrtdPaceIntegrationTest {
         try {
             EmrtdTerminal terminal = new EmrtdTerminal(new Terminal(card.getBasicChannel()));
             Checks.check("SELECT LDS1", terminal.selectLds1().getSW(), 0x9000);
-            byte[] seed = Pace.keySeed(EmrtdPersoExporter.DOCUMENT_NUMBER,
-                    EmrtdPersoExporter.DATE_OF_BIRTH, EmrtdPersoExporter.DATE_OF_EXPIRY);
+            byte[] seed = Pace.keySeed(SampleData.DOCUMENT_NUMBER,
+                    SampleData.DATE_OF_BIRTH, SampleData.DATE_OF_EXPIRY);
             runProfile(terminal, seed, Pace.OID_3DES, "3DES");
             // A plaintext APDU after PACE aborts the session (Doc 9303-11
             // §9.8.3), so a second PACE needs a fresh SELECT.
@@ -51,7 +52,7 @@ public final class EmrtdPaceIntegrationTest {
             // as DGI FF06, so K_pi = SHA-1(CAN || 00 00 00 03) (BSI TR-03110-3 A.2.3).
             terminal.setSecureMessaging(null);
             Checks.check("re-SELECT before CAN PACE", terminal.selectLds1().getSW(), 0x9000);
-            runCanProfile(terminal, EmrtdPersoExporter.CARD_ACCESS_NUMBER);
+            runCanProfile(terminal, SampleData.CARD_ACCESS_NUMBER);
 
             // Regression: repeated PACE must not exhaust the card's persistent
             // heap.  The PACE EC keys are reused across sessions; allocating a
@@ -67,12 +68,12 @@ public final class EmrtdPaceIntegrationTest {
             terminal.setSecureMessaging(null);
             Checks.check("re-SELECT LDS1", terminal.selectLds1().getSW(), 0x9000);
             Bac.Session bac = Bac.authenticate(terminal, MrzKeySeed.seed(
-                    EmrtdPersoExporter.DOCUMENT_NUMBER,
-                    EmrtdPersoExporter.DATE_OF_BIRTH, EmrtdPersoExporter.DATE_OF_EXPIRY));
+                    SampleData.DOCUMENT_NUMBER,
+                    SampleData.DATE_OF_BIRTH, SampleData.DATE_OF_EXPIRY));
             terminal.setSecureMessaging(bac.secureMessaging());
             Dg1 afterBac = Dg1.parse(LdsReader.read(terminal, LdsFileUtil.FID_DG1));
             Checks.check("BAC after PACE reads DG1",
-                    EmrtdPersoExporter.DOCUMENT_NUMBER.equals(afterBac.documentNumber));
+                    SampleData.DOCUMENT_NUMBER.equals(afterBac.documentNumber));
         } finally {
             card.disconnect(true);
         }
@@ -90,7 +91,7 @@ public final class EmrtdPaceIntegrationTest {
         terminal.setSecureMessaging(session.secureMessaging());
         Dg1 parsed = Dg1.parse(LdsReader.read(terminal, LdsFileUtil.FID_DG1));
         Checks.check("DG1 document number under PACE " + label,
-                EmrtdPersoExporter.DOCUMENT_NUMBER.equals(parsed.documentNumber));
+                SampleData.DOCUMENT_NUMBER.equals(parsed.documentNumber));
         Checks.check("DG1 surname under PACE " + label, "ERIKSSON".equals(parsed.surname));
 
         // A plaintext APDU after PACE aborts the session and is refused with
@@ -107,7 +108,7 @@ public final class EmrtdPaceIntegrationTest {
         terminal.setSecureMessaging(session.secureMessaging());
         Dg1 parsed = Dg1.parse(LdsReader.read(terminal, LdsFileUtil.FID_DG1));
         Checks.check("DG1 document number under PACE CAN",
-                EmrtdPersoExporter.DOCUMENT_NUMBER.equals(parsed.documentNumber));
+                SampleData.DOCUMENT_NUMBER.equals(parsed.documentNumber));
 
         ResponseAPDU plain = terminal.base().transmit(
                 new CommandAPDU(0x00, 0xB0, 0x00, 0x00, 1));

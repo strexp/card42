@@ -1,5 +1,7 @@
 package card42.test;
 
+import card42.host.emrtd.tools.SampleData;
+
 import card42.host.emrtd.lds.security.*;
 
 import javax.smartcardio.Card;
@@ -17,7 +19,6 @@ import card42.host.emrtd.lds.security.ChipAuthenticationPublicKeyInfo;
 import card42.host.emrtd.lds.lds1.Dg1;
 import card42.host.emrtd.lds.common.LdsFileUtil;
 import card42.host.emrtd.access.LdsReader;
-import card42.host.emrtd.tools.EmrtdPersoExporter;
 import card42.host.emrtd.transport.EmrtdTerminal;
 
 /**
@@ -76,8 +77,8 @@ public final class EmrtdLds1ChipAuthIntegrationTest {
 
         // Secure messaging first (PACE, MRZ); EF.CardSecurity is read after it.
         Pace.Session pace = Pace.authenticate(terminal,
-                EmrtdPersoExporter.DOCUMENT_NUMBER, EmrtdPersoExporter.DATE_OF_BIRTH,
-                EmrtdPersoExporter.DATE_OF_EXPIRY);
+                SampleData.DOCUMENT_NUMBER, SampleData.DATE_OF_BIRTH,
+                SampleData.DATE_OF_EXPIRY);
         terminal.setSecureMessaging(pace.secureMessaging());
         Checks.check("PACE established on LDS1", true);
 
@@ -98,7 +99,7 @@ public final class EmrtdLds1ChipAuthIntegrationTest {
         // DG1 is readable under the CA secure messaging.
         Dg1 dg1 = Dg1.parse(LdsReader.read(terminal, LdsFileUtil.FID_DG1));
         Checks.check("DG1 under LDS1 CA is the sample document",
-                EmrtdPersoExporter.DOCUMENT_NUMBER.equals(dg1.documentNumber));
+                SampleData.DOCUMENT_NUMBER.equals(dg1.documentNumber));
 
         // A plain SELECT of FID 011D addresses the DF's EF.SOD, not the MF
         // EF.CardSecurity (both share FID 011D in different files).

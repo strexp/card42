@@ -7,11 +7,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import javax.smartcardio.ResponseAPDU;
-
 import card42.host.emrtd.access.LdsReader;
 import card42.host.emrtd.lds.common.LdsFileUtil;
 import card42.host.emrtd.lds.lds2.CertificateRecord;
+import card42.host.emrtd.lds.lds2.Lds2File;
 import card42.host.emrtd.lds.lds2.Lds2Record;
 import card42.host.emrtd.transport.EmrtdTerminal;
 
@@ -21,18 +20,18 @@ final class Lds2RecordVerifier {
     private Lds2RecordVerifier() {
     }
 
-    static Map<String, List<Lds2Verifier.Verification>> verifyGroups(EmrtdTerminal terminal,
-                                                               Map<String, List<byte[]>> groups,
-                                                               String application,
-                                                               CscaKeyStore trust)
-            throws Exception {
-        Map<String, List<Lds2Verifier.Verification>> out =
-                new LinkedHashMap<String, List<Lds2Verifier.Verification>>();
+    static Map<Lds2File, List<Lds2Verifier.Verification>> verifyGroups(
+            EmrtdTerminal terminal, Map<Lds2File, List<byte[]>> groups,
+            String application, CscaKeyStore trust) throws Exception {
+        Map<Lds2File, List<Lds2Verifier.Verification>> out =
+                new LinkedHashMap<Lds2File, List<Lds2Verifier.Verification>>();
         if (groups == null) {
             return out;
         }
         Map<Integer, CertificateRecord> records = new LinkedHashMap<Integer, CertificateRecord>();
         Map<Integer, X509Certificate> certificates = new LinkedHashMap<Integer, X509Certificate>();
+        Map<Integer, Lds2Verifier.CertificateCheck> checks =
+                new LinkedHashMap<Integer, Lds2Verifier.CertificateCheck>();
         List<byte[]> certificateBytes = LdsReader.readAllRecords(terminal,
                 LdsFileUtil.sfi(LdsFileUtil.FID_CERTIFICATES), 1);
         for (int i = 0; i < certificateBytes.size(); i++) {
@@ -45,31 +44,32 @@ final class Lds2RecordVerifier {
                 certificates.put(i + 1, null);
             }
         }
-        for (Map.Entry<String, List<byte[]>> group : groups.entrySet()) {
+        for (Map.Entry<Lds2File, List<byte[]>> group : groups.entrySet()) {
+            Lds2File file = group.getKey();
             List<Lds2Verifier.Verification> results = new ArrayList<Lds2Verifier.Verification>();
             for (byte[] raw : group.getValue()) {
-                Lds2Record record = Lds2Record.parse(
-                        Lds2Record.Kind.forLabel(group.getKey()), raw);
-                if (record.kind() == Lds2Record.Kind.CERTIFICATE) {
+                Lds2Record record = Lds2Record.parse(file.kind, raw);
+                if (file == Lds2File.CERTIFICATES) {
                     CertificateRecord certificateRecord = (CertificateRecord) record;
                     Lds2Verifier.CertificateCheck check = Lds2Verifier.checkCertificate(
                             Lds2Verifier.x509(certificateRecord.certificate),
                             certificateRecord, application, trust);
-                    results.add(new Lds2Verifier.Verification(group.getKey(), check.profileValid, check,
+                    results.add(new Lds2Verifier.Verification(file, check.profileValid, check,
                             check.problems));
                 } else {
-                    results.add(verifyRecord(record, group.getKey(), records, certificates,
+                    results.add(verifyRecord(record, file, records, certificates, checks,
                             application, trust));
                 }
             }
-            out.put(group.getKey(), results);
+            out.put(file, results);
         }
         return out;
     }
 
-    private static Lds2Verifier.Verification verifyRecord(Lds2Record record, String label,
+    private static Lds2Verifier.Verification verifyRecord(Lds2Record record, Lds2File file,
                                              Map<Integer, CertificateRecord> records,
                                              Map<Integer, X509Certificate> certificates,
+                                             Map<Integer, Lds2Verifier.CertificateCheck> checks,
                                              String application, CscaKeyStore trust) {
         List<String> problems = new ArrayList<String>();
         Integer reference = certificateReference(record);
@@ -84,7 +84,12 @@ final class Lds2RecordVerifier {
             } else if (certificate == null) {
                 problems.add("EF.Certificates record " + reference + " has no X.509 certificate");
             } else {
-                check = Lds2Verifier.checkCertificate(certificate, certificateRecord, application, trust);
+                check = checks.get(reference);
+                if (check == null) {
+                    check = Lds2Verifier.checkCertificate(certificate, certificateRecord,
+                            application, trust);
+                    checks.put(reference, check);
+                }
             }
         }
         boolean signatureValid = false;
@@ -94,23 +99,25 @@ final class Lds2RecordVerifier {
                 problems.add("5F37 signature does not verify");
             }
         }
-        return new Lds2Verifier.Verification(label, signatureValid, check, problems);
+        return new Lds2Verifier.Verification(file, signatureValid, check, problems);
     }
 
-    static Lds2Verifier.Verification verifyRecord(byte[] raw, String label, X509Certificate signer,
+    static Lds2Verifier.Verification verifyRecord(byte[] raw, Lds2File file,
+                                            X509Certificate signer,
                                             CertificateRecord signerRecord, String application,
                                             CscaKeyStore trust) {
-        Lds2Record record = Lds2Record.parse(Lds2Record.Kind.forLabel(label), raw);
-        Lds2Verifier.CertificateCheck check = Lds2Verifier.checkCertificate(signer, signerRecord, application, trust);
+        Lds2Record record = Lds2Record.parse(file.kind, raw);
+        Lds2Verifier.CertificateCheck check = Lds2Verifier.checkCertificate(
+                signer, signerRecord, application, trust);
         boolean signatureValid = signer != null && record.verify(signer.getPublicKey());
         List<String> problems = new ArrayList<String>(check.problems);
         if (!signatureValid) {
             problems.add("5F37 signature does not verify");
         }
-        return new Lds2Verifier.Verification(label, signatureValid, check, problems);
+        return new Lds2Verifier.Verification(file, signatureValid, check, problems);
     }
 
-    public static Integer certificateReference(Lds2Record record) {
+    private static Integer certificateReference(Lds2Record record) {
         return record.certificateReference();
     }
 

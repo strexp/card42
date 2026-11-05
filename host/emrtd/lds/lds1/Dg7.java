@@ -64,19 +64,11 @@ public final class Dg7 implements LdsDataGroup {
             issues.add(LdsIssue.warn(LdsIssue.Code.MISSING_MANDATORY, 7, 0,
                     "DG7 has no displayed signature (5F43)"));
         } else {
-            status = hasProblems(issues) ? ParseStatus.PARTIAL : ParseStatus.OK;
+            status = LdsIssue.hasProblems(issues) ? ParseStatus.PARTIAL : ParseStatus.OK;
         }
         return new Dg7(dg7, signatures, declared, status, issues);
     }
 
-    private static boolean hasProblems(List<LdsIssue> issues) {
-        for (LdsIssue issue : issues) {
-            if (issue.severity != LdsIssue.Severity.INFO) {
-                return true;
-            }
-        }
-        return false;
-    }
 
     @Override
     public int dg() {

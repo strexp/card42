@@ -8,7 +8,6 @@ import card42.host.emv.crypto.AcCrypto;
 import card42.host.emv.kernel.core.CvmPerformer;
 import card42.host.emv.kernel.core.OdaVerifier;
 import card42.host.emv.kernel.core.PinProvider;
-import card42.host.emv.kernel.core.TransactionResult;
 import card42.host.emv.kernel.core.TransactionResultWriter;
 import card42.host.emv.kernel.data.TransactionRequest;
 import card42.host.emv.kernel.data.Tvr;
@@ -43,13 +42,8 @@ public final class OfflinePinCvm implements CvmPerformer {
     private final Terminal terminal;
     private final TransactionRequest data;
     private final TransactionResultWriter result;
-    /** Injected ODA seam; null in legacy unit tests that only exercise plaintext PIN. */
+    /** Injected ODA seam; null only when the caller exercises plaintext PIN without ODA. */
     private final OdaVerifier oda;
-
-    public OfflinePinCvm(PinProvider pinProvider, Terminal terminal, TransactionRequest data,
-                         TransactionResultWriter result) {
-        this(pinProvider, terminal, data, result, null);
-    }
 
     public OfflinePinCvm(PinProvider pinProvider, Terminal terminal, TransactionRequest data,
                          TransactionResultWriter result, OdaVerifier oda) {

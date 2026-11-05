@@ -1,5 +1,7 @@
 package card42.test;
 
+import card42.host.emrtd.tools.SampleData;
+
 import card42.host.emrtd.lds.security.*;
 
 import java.security.SecureRandom;
@@ -18,7 +20,6 @@ import card42.host.emrtd.lds.common.CardAccess;
 import card42.host.emrtd.lds.common.CardSecurity;
 import card42.host.emrtd.lds.security.ChipAuthenticationInfo;
 import card42.host.emrtd.lds.common.LdsFileUtil;
-import card42.host.emrtd.tools.EmrtdPersoExporter;
 import card42.host.emrtd.ta.TerminalAuth;
 import card42.host.emrtd.transport.EmrtdTerminal;
 
@@ -99,8 +100,8 @@ public final class EmrtdPerfTest {
             throws Exception {
         Checks.check("SELECT LDS1 " + label, terminal.selectLds1().getSW(), 0x9000);
         Pace.Session pace = Pace.authenticate(terminal,
-                Pace.keySeed(EmrtdPersoExporter.DOCUMENT_NUMBER,
-                        EmrtdPersoExporter.DATE_OF_BIRTH, EmrtdPersoExporter.DATE_OF_EXPIRY),
+                Pace.keySeed(SampleData.DOCUMENT_NUMBER,
+                        SampleData.DATE_OF_BIRTH, SampleData.DATE_OF_EXPIRY),
                 oid);
         terminal.setSecureMessaging(pace.secureMessaging());
         long total = 0;
@@ -118,8 +119,8 @@ public final class EmrtdPerfTest {
     private static void caRead(EmrtdTerminal terminal, String label, String cipher)
             throws Exception {
         Checks.check("SELECT LDS1 " + label, terminal.selectLds1().getSW(), 0x9000);
-        Pace.Session pace = Pace.authenticate(terminal, EmrtdPersoExporter.DOCUMENT_NUMBER,
-                EmrtdPersoExporter.DATE_OF_BIRTH, EmrtdPersoExporter.DATE_OF_EXPIRY);
+        Pace.Session pace = Pace.authenticate(terminal, SampleData.DOCUMENT_NUMBER,
+                SampleData.DATE_OF_BIRTH, SampleData.DATE_OF_EXPIRY);
         terminal.setSecureMessaging(pace.secureMessaging());
         if (!chipAuthentication(terminal, cipher)) {
             System.out.println("  " + label + "                      n/a (not advertised)");
@@ -140,8 +141,8 @@ public final class EmrtdPerfTest {
     private static void ta(EmrtdTerminal terminal, String label, boolean rsa)
             throws Exception {
         Checks.check("SELECT LDS1 " + label, terminal.selectLds1().getSW(), 0x9000);
-        Pace.Session pace = Pace.authenticate(terminal, EmrtdPersoExporter.DOCUMENT_NUMBER,
-                EmrtdPersoExporter.DATE_OF_BIRTH, EmrtdPersoExporter.DATE_OF_EXPIRY);
+        Pace.Session pace = Pace.authenticate(terminal, SampleData.DOCUMENT_NUMBER,
+                SampleData.DATE_OF_BIRTH, SampleData.DATE_OF_EXPIRY);
         terminal.setSecureMessaging(pace.secureMessaging());
         ChipAuth.Result ca = TaSupport.chipAuthentication(terminal);
         long t0 = System.nanoTime();

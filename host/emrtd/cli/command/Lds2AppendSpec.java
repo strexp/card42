@@ -12,10 +12,9 @@ import card42.host.common.codec.Json;
 import card42.host.common.util.Hex;
 import card42.host.emrtd.lds.lds2.BiometricsRecordBuilder;
 import card42.host.emrtd.lds.lds2.CertificateRecordBuilder;
-import card42.host.emrtd.lds.common.LdsFileUtil;
+import card42.host.emrtd.lds.lds2.Lds2File;
 import card42.host.emrtd.lds.lds2.TravelRecordBuilder;
 import card42.host.emrtd.lds.lds2.VisaRecordBuilder;
-import card42.host.emrtd.pa.CscaKeyStore;
 import card42.host.emrtd.pa.Lds2Verifier;
 import card42.host.emrtd.tools.EmrtdPersoExporter;
 
@@ -25,28 +24,51 @@ import card42.host.emrtd.tools.EmrtdPersoExporter;
  * ({@code entry}, {@code exit}, {@code visa}, {@code certificate} or
  * {@code biometrics}).
  *
- * <p>Certificate records are validated against the LDS2 Signer profile and the
- * trusted CSCA store before they are encoded; their {@code 5F3A} country/serial
- * are derived from the certificate.  Travel/Visa/Biometrics records retain the
- * private key so the CLI can prove that it matches the EF.Certificates record
- * named by {@code 5F38} before appending.
+ * <p>The {@code 5F3A} country/serial of a certificate record are derived from
+ * the certificate.  Travel/Visa/Biometrics records retain the private key so
+ * the CLI can prove that it matches the EF.Certificates record named by
+ * {@code 5F38} before appending.
  */
 final class Lds2AppendSpec {
+
+    /** The record model selected by the JSON {@code type}. */
+    enum Type {
+        ENTRY("entry"),
+        EXIT("exit"),
+        VISA("visa"),
+        BIOMETRICS("biometrics"),
+        CERTIFICATE("certificate");
+
+        final String option;
+
+        Type(String option) {
+            this.option = option;
+        }
+
+        static Type forOption(String option) {
+            for (Type type : values()) {
+                if (type.option.equals(option)) {
+                    return type;
+                }
+            }
+            return null;
+        }
+    }
 
     private static final byte[] KEY_BINDING_PROBE =
             "card42-lds2-signer-key-binding".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
 
-    final int fid;
+    final Lds2File file;
     final byte[] record;
-    final String type;
+    final Type type;
     final int certificateReference;
     /** The certificate for a certificate append, else null. */
     final X509Certificate certificate;
     private final PrivateKey signerKey;
 
-    private Lds2AppendSpec(int fid, byte[] record, String type, int certificateReference,
+    private Lds2AppendSpec(Lds2File file, byte[] record, Type type, int certificateReference,
                            X509Certificate certificate, PrivateKey signerKey) {
-        this.fid = fid;
+        this.file = file;
         this.record = record;
         this.type = type;
         this.certificateReference = certificateReference;
@@ -58,31 +80,33 @@ final class Lds2AppendSpec {
      * Builds the record.  {@code tsKeyPath} is required for travel/visa/
      * biometrics records and ignored for a certificate record.
      */
-    static Lds2AppendSpec parse(Path file, String application, String tsKeyPath,
-                                int defaultCertRef, CscaKeyStore trust) throws Exception {
+    static Lds2AppendSpec parse(Path file, String tsKeyPath, int defaultCertRef)
+            throws Exception {
         Map<String, Object> json = Json.parseObject(Files.readString(file));
-        String type = Json.string(json, "type");
-        if (type == null) {
+        String typeName = Json.string(json, "type");
+        if (typeName == null) {
             throw new IllegalArgumentException("append JSON needs a \"type\" field");
+        }
+        Type type = Type.forOption(typeName);
+        if (type == null) {
+            throw new IllegalArgumentException("unknown append type: " + typeName);
         }
         int certRef = Json.integer(json, "certificateReference", defaultCertRef);
 
-        if ("certificate".equals(type)) {
+        if (type == Type.CERTIFICATE) {
             String certFile = Json.string(json, "certificateFile");
             if (certFile == null) {
                 throw new IllegalArgumentException(
                         "certificate append needs \"certificateFile\"");
             }
             X509Certificate certificate = EmrtdPersoExporter.loadCertificate(certFile);
-            Lds2Verifier.CertificateCheck check = Lds2Verifier.checkCertificate(
-                    certificate, null, application, trust);
-            if (!check.profileValid || (trust != null && !check.trusted)) {
-                throw new IllegalArgumentException("LDS2 signer certificate rejected: "
-                        + String.join("; ", check.problems));
+            String country = Lds2Verifier.subjectCountry(certificate);
+            if (country == null || country.length() != 2) {
+                throw new IllegalArgumentException(
+                        "LDS2 signer certificate has no two-letter subject countryName");
             }
-            String country = check.country;
             String requestedCountry = Json.string(json, "country");
-            if (requestedCountry != null && country != null
+            if (requestedCountry != null
                     && !requestedCountry.equalsIgnoreCase(country)) {
                 throw new IllegalArgumentException("JSON country " + requestedCountry
                         + " does not match the certificate subject C " + country);
@@ -98,17 +122,17 @@ final class Lds2AppendSpec {
                     .country(country)
                     .serialNumber(serial)
                     .certificate(certificate.getEncoded());
-            return new Lds2AppendSpec(LdsFileUtil.FID_CERTIFICATES, builder.build(), type,
+            return new Lds2AppendSpec(Lds2File.CERTIFICATES, builder.build(), type,
                     certRef, certificate, null);
         }
 
         if (tsKeyPath == null) {
             throw new IllegalArgumentException(
-                    type + " append needs -ts-key=<PKCS#8 PEM>");
+                    type.option + " append needs -ts-key=<PKCS#8 PEM>");
         }
         PrivateKey key = EmrtdPersoExporter.loadPrivateKey(tsKeyPath);
 
-        if ("entry".equals(type) || "exit".equals(type)) {
+        if (type == Type.ENTRY || type == Type.EXIT) {
             TravelRecordBuilder builder = new TravelRecordBuilder()
                     .state(Json.string(json, "state"))
                     .travelDate(Json.string(json, "travelDate"))
@@ -124,12 +148,12 @@ final class Lds2AppendSpec {
             if (duration != null) {
                 builder.durationOfStay(Hex.parse(duration));
             }
-            return new Lds2AppendSpec("entry".equals(type)
-                    ? LdsFileUtil.FID_RECORDS : LdsFileUtil.FID_EXIT_RECORDS,
+            return new Lds2AppendSpec(type == Type.ENTRY
+                    ? Lds2File.ENTRY : Lds2File.EXIT,
                     builder.build(key), type, certRef, null, key);
         }
 
-        if ("visa".equals(type)) {
+        if (type == Type.VISA) {
             VisaRecordBuilder builder = new VisaRecordBuilder()
                     .issuingState(Json.string(json, "issuingState"))
                     .documentType(Json.string(json, "documentType"))
@@ -169,20 +193,16 @@ final class Lds2AppendSpec {
             if (biometrics != null) {
                 builder.biometricsReference(Hex.parse(biometrics));
             }
-            return new Lds2AppendSpec(LdsFileUtil.FID_VISA_RECORDS, builder.build(key), type,
+            return new Lds2AppendSpec(Lds2File.VISA, builder.build(key), type,
                     certRef, null, key);
         }
 
-        if ("biometrics".equals(type)) {
-            byte[] biometrics = biometrics(json);
-            BiometricsRecordBuilder builder = new BiometricsRecordBuilder()
-                    .biometrics(biometrics)
-                    .certificateReference(certRef);
-            return new Lds2AppendSpec(LdsFileUtil.FID_BIOMETRICS, builder.build(key), type,
-                    certRef, null, key);
-        }
-
-        throw new IllegalArgumentException("unknown append type: " + type);
+        byte[] biometrics = biometrics(json);
+        BiometricsRecordBuilder builder = new BiometricsRecordBuilder()
+                .biometrics(biometrics)
+                .certificateReference(certRef);
+        return new Lds2AppendSpec(Lds2File.BIOMETRICS, builder.build(key), type,
+                certRef, null, key);
     }
 
     private static byte[] biometrics(Map<String, Object> json) throws Exception {

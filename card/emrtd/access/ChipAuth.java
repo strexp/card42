@@ -29,7 +29,6 @@ import javacard.security.KeyBuilder;
 
 public final class ChipAuth {
 
-    private static final short SCALAR_LENGTH = (short) 32;
     /** id-CA-ECDH-<cipher> OID prefix (0.4.0.127.0.7.2.2.3.2); the last byte selects. */
     private static final byte[] CA_OID_PREFIX = {
         0x04, 0x00, 0x7F, 0x00, 0x07, 0x02, 0x02, 0x03, 0x02 };

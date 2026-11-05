@@ -1,5 +1,7 @@
 package card42.test;
 
+import card42.host.emrtd.tools.SampleData;
+
 import java.security.SecureRandom;
 
 import javax.smartcardio.Card;
@@ -100,18 +102,18 @@ public final class EmrtdBacTest {
         boolean aa = ActiveAuthentication.verify(terminal, parsedDg15, challenge);
         Checks.check("Active Authentication verifies", aa);
 
-        byte[] seed = MrzKeySeed.seed(EmrtdPersoExporter.DOCUMENT_NUMBER,
-                EmrtdPersoExporter.DATE_OF_BIRTH, EmrtdPersoExporter.DATE_OF_EXPIRY);
+        byte[] seed = MrzKeySeed.seed(SampleData.DOCUMENT_NUMBER,
+                SampleData.DATE_OF_BIRTH, SampleData.DATE_OF_EXPIRY);
         Bac.Session session = Bac.authenticate(terminal, seed);
         Checks.check("BAC mutual authentication", true);
         terminal.setSecureMessaging(session.secureMessaging());
 
         byte[] dg1 = LdsReader.read(terminal, LdsFileUtil.FID_DG1);
         Dg1 parsed = Dg1.parse(dg1);
-        Checks.check("DG1 document number", EmrtdPersoExporter.DOCUMENT_NUMBER
+        Checks.check("DG1 document number", SampleData.DOCUMENT_NUMBER
                 .equals(parsed.documentNumber));
         Checks.check("DG1 surname", "ERIKSSON".equals(parsed.surname));
-        Checks.check("DG1 date of birth", EmrtdPersoExporter.DATE_OF_BIRTH
+        Checks.check("DG1 date of birth", SampleData.DATE_OF_BIRTH
                 .equals(parsed.dateOfBirth));
 
         // DG2 is personalized with a real (synthetic) JPEG face.  It is larger

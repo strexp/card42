@@ -37,11 +37,6 @@ public class PostIssuance {
 
     public void postIssuance(APDU apdu, byte[] apduBuffer, byte ins, byte[] response,
             boolean chained) {
-        // A repeated CARD BLOCK is accepted and reports 9000 (EMV v4.4 Book 3
-        // §6.5.3.5); every other post-issuance command is refused once blocked.
-        if (protocolState.getLifecycle() == EMVRoles.CARD_BLOCKED && ins != EMVCommands.INS_CARD_BLOCK) {
-            ISOException.throwIt(SW_FUNC_NOT_SUPPORTED);
-        }
         if ((apduBuffer[OFFSET_CLA] & 0x0F) != 0x0C) {
             // Only Format 1 secure messaging is accepted (EMV v4.4 Book 2 §9.2).
             ISOException.throwIt(SW_CONDITIONS_NOT_SATISFIED); // 6985

@@ -1,6 +1,5 @@
 package card42.host.common.util;
 
-import java.util.Arrays;
 import java.util.HexFormat;
 
 /**

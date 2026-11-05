@@ -24,7 +24,7 @@ import javacardx.crypto.Cipher;
  * {@code ALG_AES_BLOCK_128_CBC_NOPAD} engine: the bulk of the message is
  * encrypted in chunks of {@link #STAGING} bytes and only the last ciphertext
  * block (the CMAC chaining value) is retained, then the final masked block is
- * one ECB call.  A 352-byte eMRTD secure-messaging MAC input therefore costs a
+ * one ECB call.  A 512-byte eMRTD secure-messaging MAC input therefore costs a
  * few platform calls instead of one ECB call per 16-byte block, which is what
  * made the AES profile ~10x slower than 3DES on a J3R180 (the platform has no
  * AES-CMAC {@code Signature}, so CMAC is hand-built; docs/specs/common/
@@ -56,7 +56,7 @@ public final class AesCmac implements MacAlgorithm {
      * CBC-encrypted in chunks of this size and only the last ciphertext block of
      * each chunk is kept, so this bounds the peak scratch instead of one buffer
      * per message byte.  256 bytes (16 blocks) turns the largest card MAC input
-     * (a 352-byte eMRTD secure-messaging message) into two platform CBC calls
+     * (a 512-byte eMRTD secure-messaging message) into two platform CBC calls
      * plus one ECB call.
      */
     private static final short STAGING = (short) 256;

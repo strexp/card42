@@ -7,7 +7,6 @@ import java.util.List;
 import card42.host.emrtd.lds.common.LdsBytes;
 import card42.host.emrtd.lds.common.LdsDataGroup;
 import card42.host.emrtd.lds.common.LdsIssue;
-import card42.host.emrtd.lds.common.LdsTlv;
 import card42.host.emrtd.lds.common.ParseStatus;
 import card42.host.common.codec.TlvCursor;
 

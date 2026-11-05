@@ -223,16 +223,10 @@ final class EmrtdReadCommand {
      *
      * <p>This is only reached for {@code -ca}, which requires PACE.  A BAC-only
      * passport has no PACE and therefore never reads these two optional files.
-     */
-    static ChipAuth.Result chipAuthentication(EmrtdTerminal terminal) throws Exception {
-        return chipAuthentication(terminal, null);
-    }
-
-    /**
-     * Chip Authentication with an optional CSCA store: when supplied,
-     * EF.CardSecurity's CMS signature is verified before its CA key is used
-     * (Doc 9303-11 §6.2 / H7.2).  A null store keeps the old behaviour and the
-     * caller is expected to warn that authenticity was not checked.
+     *
+     * <p>When a CSCA store is supplied, EF.CardSecurity's CMS signature is
+     * verified before its CA key is used (Doc 9303-11 §6.2 / H7.2).  A null
+     * store leaves the signature unverified; the caller reports that state.
      */
     static ChipAuth.Result chipAuthentication(EmrtdTerminal terminal, CscaKeyStore trust)
             throws Exception {

@@ -40,7 +40,7 @@ GENERATE AC → 在线 → 第二 AC。C-8 仅作概念参照。
   `9F2C` Card Qualifier、§6 状态机、`9F8102`/`9F8105` 等 C-8 对象均未实现。
 - **国别 / 区域变体**：PBOC、SM2/SM3/SM4、ECC 国密等品牌/国别专有算法与流程，范围外，预留。
 - **CDCVM**：Book C-8 §3.8 列出，但属终端/设备侧，本项目不实现；非接触内核只做
-  No CVM（`CvmPerformer=null`，`onlinePinSupported`/`signatureSupported` 均为 false，见 §6）。
+  No CVM（`CvmPerformer.UNSUPPORTED`，`onlinePinSupported`/`signatureSupported` 均为 false，见 §6）。
 - **SELECT (ADF Name) 失败的 End Application 分支 / Start B 携带 issuer 响应数据**
   （Book B §3.3.3.5 / §3.3.2.1）：Entry Point 层不持有联机响应数据，故未建模「SELECT
   返回非 `9000` 或格式错误且有待发 Issuer Authentication Data/Script 时产生 End Application
@@ -185,7 +185,7 @@ GENERATE AC → 在线 → 第二 AC。C-8 仅作概念参照。
 | `TransactionFlow` | `kernel`（包私有） | 与接触内核共享的媒体中立流程（GPO 之后全部步骤） |
 | `Selection` / `TransactionResult` | `kernel.core` | 应用选择接口与媒体中立交易结果（字段只读 + `Mutable` 写；`decision()` 统一决策；`PpseSelection`/`PseSelection` 在 `kernel.entry`） |
 | `KernelListener` | `kernel.core` | 进度回调：Book 3 §10 步骤、候选表（`onCandidateList`）与 Final Outcome（`onOutcome`）；`NONE` 为 no-op |
-| `CvmPerformer` | `kernel.analysis` | CVM 执行器接口（离线 PIN 实现在 `kernel.cvm.OfflinePinCvm`） |
+| `CvmPerformer` | `kernel.core` | CVM 执行器接口（离线 PIN 实现在 `kernel.cvm.OfflinePinCvm`） |
 
 传输（`Terminal` / `Terminals`）在 `host/common/transport/`；ODA 验证器在 `host/emv/oda/`。
 

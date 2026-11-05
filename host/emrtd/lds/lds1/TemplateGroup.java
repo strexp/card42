@@ -66,7 +66,7 @@ final class TemplateGroup {
             } else {
                 status = ParseStatus.OK;
             }
-        } else if (hasProblems(issues)) {
+        } else if (LdsIssue.hasProblems(issues)) {
             status = ParseStatus.PARTIAL;
         } else {
             status = ParseStatus.OK;
@@ -74,12 +74,4 @@ final class TemplateGroup {
         return new Result(templates, declared, status, issues);
     }
 
-    private static boolean hasProblems(List<LdsIssue> issues) {
-        for (LdsIssue issue : issues) {
-            if (issue.severity != LdsIssue.Severity.INFO) {
-                return true;
-            }
-        }
-        return false;
-    }
 }

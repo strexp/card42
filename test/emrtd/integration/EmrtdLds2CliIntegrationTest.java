@@ -1,5 +1,7 @@
 package card42.test;
 
+import card42.host.emrtd.tools.SampleData;
+
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.math.BigInteger;
@@ -13,7 +15,6 @@ import card42.host.common.cli.Args;
 import card42.host.common.util.Bytes;
 import card42.host.common.util.Hex;
 import card42.host.emrtd.cli.Main;
-import card42.host.emrtd.tools.EmrtdPersoExporter;
 import card42.host.emrtd.tools.TaChain;
 
 /**
@@ -108,9 +109,9 @@ public final class EmrtdLds2CliIntegrationTest {
         args.add("-host=" + host);
         args.add("-app=" + app);
         args.add("-pace");
-        args.add("-doc=" + EmrtdPersoExporter.DOCUMENT_NUMBER);
-        args.add("-dob=" + EmrtdPersoExporter.DATE_OF_BIRTH);
-        args.add("-doe=" + EmrtdPersoExporter.DATE_OF_EXPIRY);
+        args.add("-doc=" + SampleData.DOCUMENT_NUMBER);
+        args.add("-dob=" + SampleData.DATE_OF_BIRTH);
+        args.add("-doe=" + SampleData.DATE_OF_EXPIRY);
         args.add("-ca");
         args.add("-ta");
         args.add("-ta-chain=" + chainFile);

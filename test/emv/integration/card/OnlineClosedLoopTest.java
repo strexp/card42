@@ -5,7 +5,6 @@ import javax.smartcardio.CardTerminal;
 import javax.smartcardio.ResponseAPDU;
 
 import card42.host.emv.crypto.ScriptSession;
-import card42.host.emv.crypto.AcCrypto;
 import card42.host.emv.app.issuer.IssuerHost;
 import card42.host.emv.kernel.script.IssuerScriptProcessor;
 import card42.host.emv.lib.Terminal;

@@ -26,24 +26,6 @@ public class Lds2Record {
     /** Explicit record kind; the EF/FID determines it, not a display label. */
     public enum Kind {
         TRAVEL, VISA, BIOMETRICS, CERTIFICATE, UNKNOWN;
-
-        /** Compatibility mapping for callers that still carry a display label. */
-        public static Kind forLabel(String label) {
-            String name = label == null ? "" : label.toLowerCase(java.util.Locale.ROOT);
-            if (name.contains("cert")) {
-                return CERTIFICATE;
-            }
-            if (name.contains("visa")) {
-                return VISA;
-            }
-            if (name.contains("entry") || name.contains("exit")) {
-                return TRAVEL;
-            }
-            if (name.contains("biometric")) {
-                return BIOMETRICS;
-            }
-            return UNKNOWN;
-        }
     }
 
     protected final byte[] raw;
@@ -69,16 +51,6 @@ public class Lds2Record {
         default:
             return parseByTags(raw);
         }
-    }
-
-    /**
-     * Compatibility overload for tests/legacy callers that only have a label.
-     *
-     * @deprecated production callers should pass an explicit {@link Kind}.
-     */
-    @Deprecated
-    public static Lds2Record parse(String label, byte[] raw) {
-        return parse(Kind.forLabel(label), raw);
     }
 
     private static Lds2Record parseByTags(byte[] raw) {
@@ -169,10 +141,6 @@ public class Lds2Record {
             b.append(String.format("%02X", cursor.tag()));
         }
         return b.toString();
-    }
-
-    protected static void putField(Json.Obj out, String name, byte[] value) {
-        out.put(name, ascii(value));
     }
 
     /** A human-readable record view (the base fallback lists the raw tags). */

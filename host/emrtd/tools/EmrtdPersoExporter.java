@@ -5,17 +5,13 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.math.BigInteger;
 import java.security.KeyPair;
-import java.security.KeyPairGenerator;
 import java.security.PrivateKey;
 import java.security.cert.X509Certificate;
 import java.security.interfaces.ECPrivateKey;
 import java.security.interfaces.RSAPrivateKey;
-import java.security.spec.ECGenParameterSpec;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import card42.host.common.codec.DerWriter;
-import card42.host.common.codec.TlvWriter;
 import card42.host.common.util.Hex;
 import card42.host.emrtd.access.MrzKeySeed;
 import card42.host.emrtd.perso.CardSecurityBuilder;
@@ -27,7 +23,6 @@ import card42.host.emrtd.lds.lds2.CertificateRecordBuilder;
 import card42.host.emrtd.lds.common.LdsFileUtil;
 import card42.host.emrtd.lds.lds2.TravelRecordBuilder;
 import card42.host.emrtd.lds.lds2.VisaRecordBuilder;
-import card42.host.emrtd.lds.security.SecurityInfo;
 
 /**
  * Builds the GP STORE DATA DGI sequence that personalizes a card42-emrtd LDS1
@@ -58,15 +53,6 @@ import card42.host.emrtd.lds.security.SecurityInfo;
  */
 public final class EmrtdPersoExporter {
 
-    /* The demo fixtures and their constants live in SampleData; re-exported
-     * here because the CLI/tests reference them as EmrtdPersoExporter.X. */
-    public static final String LINE1 = SampleData.LINE1;
-    public static final String LINE2 = SampleData.LINE2;
-    public static final String DOCUMENT_NUMBER = SampleData.DOCUMENT_NUMBER;
-    public static final String DATE_OF_BIRTH = SampleData.DATE_OF_BIRTH;
-    public static final String DATE_OF_EXPIRY = SampleData.DATE_OF_EXPIRY;
-    public static final String CARD_ACCESS_NUMBER = SampleData.CARD_ACCESS_NUMBER;
-
     private static final String DEFAULT_DSC = "perso/emrtd/dsc.crt";
     private static final String DEFAULT_DSC_KEY = "perso/emrtd/dsc.key";
     private static final String DEFAULT_LDS2_CERT = "perso/emrtd/lds2.crt";
@@ -94,31 +80,6 @@ public final class EmrtdPersoExporter {
 
     private EmrtdPersoExporter() {
     }
-
-    /** An algorithm combination for the sample data. */
-    public static final class Variant {
-        /** {@code sha1}, {@code sha256} or {@code ecdsa}. */
-        public final String aa;
-        /**
-         * {@code ec}, {@code rsa} or {@code both}.  Since the card holds two CVCA
-         * trust-point slots, {@code both} seeds an ECDSA and an RSA-PSS trust
-         * point at once and every sample uses it.
-         */
-        public final String ta;
-
-        public Variant(String aa, String ta) {
-            this.aa = aa;
-            this.ta = ta;
-        }
-
-        /** The sample suffix, e.g. {@code sha256} (default) or {@code sha1}. */
-        public String suffix() {
-            return aa;
-        }
-    }
-
-    /** The default variant (AA = RSA ISO/IEC 9796-2 + SHA-256). */
-    public static final Variant DEFAULT_VARIANT = new Variant(DEFAULT_AA, "both");
 
     // --- Public entry points -------------------------------------------------
 

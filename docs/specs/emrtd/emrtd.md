@@ -167,9 +167,9 @@ Le 编解码（2 字节 `00 00` 即扩展 65536）。
 单测用开关同时验证。这样真卡一次调用即可完成整段 CBC-MAC，避免每个 SM 包在字节码里逐块调用
 密码机的开销。
 
-**缓冲与密钥**：两个 SM 包装器共享包级 `SmScratch`（352 B，`CLEAR_ON_DESELECT` 瞬态数组，无瞬态余量时
+**缓冲与密钥**：两个 SM 包装器共享包级 `SmScratch`（512 B，`CLEAR_ON_DESELECT` 瞬态数组，无瞬态余量时
 回退持久数组）。加密区与 MAC 输入区复用同一偏移：`wrap` 把密文直接写入调用方输出缓冲，两区不再并存，
-故 352 B 即够（原 800 B）。`RetailMac`/`AesCmac` 由包级 `MacEngines` 共享，每实例不再各建引擎。
+故 512 B 即够。`RetailMac`/`AesCmac` 由包级 `MacEngines` 共享，每实例不再各建引擎。
 整个 package 一份，因此每个实例不再各占大量持久内存，
 也避免多实例各自惰性分配耗尽瞬态预算（[../common/risks.md](../common/risks.md) §2）。3DES 包装器的
 K_enc 与 MAC 的 K1/K2 只在会话密钥变化时装载一次（`Iso7816Sm.reset()` / `Iso7816SmAes.reset()`
@@ -287,7 +287,7 @@ host/emrtd/
 ├── lds/lds1/  Dg, Dg1, Mrz, Dg2, FaceImage, Dg3, FingerImage,
 │              Dg4, IrisImage, Dg5, Dg7, Dg8/Dg9/Dg10,
 │              Dg11, Dg12, Dg13, Dg16, PersonToNotify, Dg15, Com
-├── lds/lds2/  Lds2Record, TravelRecord/VisaRecord/BiometricsRecord/
+├── lds/lds2/  Lds2File, Lds2Record, TravelRecord/VisaRecord/BiometricsRecord/
 │              CertificateRecord + builders, Lds2Signature, Mrv
 ├── lds/security/ SecurityInfo, PaceInfo, ChipAuthenticationInfo,
 │              ChipAuthenticationPublicKeyInfo, ActiveAuthenticationInfo
@@ -351,7 +351,7 @@ Travel/Visa 的 EF.Certificates 各 2 KB，Biometrics 的 EF.Certificates 1 KB�
 逐块写入，池字节先写、`used`/`count` 到 `endRecord` 才提交）。LDS2 文件的短 EF 标识为其 FID
 的低字节（`0x01 || SFI`，Doc 9303-10 §5.1）。
 
-**结构化读取**：`host/emrtd/lds/Lds2Record` 按 EF 选择 `TravelRecord`（Table 86）、
+**结构化读取**：`host/emrtd/lds/lds2/Lds2Record` 按 `Lds2File` 的 EF 类型选择 `TravelRecord`（Table 86）、
 `VisaRecord`（Table 90）、`BiometricsRecord`（Table 93）或 `CertificateRecord`（Table 83），
 解析顶层 `5F44 || 73 || 5F37 || 5F38`（Visa：`5F28 || 71 || 5F37 || 5F38`；Biometrics：
 `7F2E { 5F2E, 5F37, 5F38 }`）并暴露命名字段；`wellFormed` 只在签名、证书引用和必填字段

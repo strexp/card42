@@ -76,7 +76,7 @@ Level 1 通信（主机侧仅实现 EMV T=0 GET RESPONSE 检索，见
 
 - **应用选择**：PSE / 直接 ADF，而非 PPSE + Entry Point。
 - **CVM**：接触 AIP 可声明 CVM（实例 01 AIP `0x7900`，b5=1），内核通过 `OfflinePinCvm`
-  执行 CVM List 选中的离线 PIN；非接触内核的 `CvmPerformer` 为 null。
+  执行 CVM List 选中的离线 PIN；非接触内核使用 `CvmPerformer.UNSUPPORTED`。
 
 其余步骤（GPO/PDOL、READ RECORD、RSA ODA、Processing Restrictions、TRM、TAA、
 首/次 GENERATE AC、发卡行脚本）完全一致；GPO 响应 Format 1/2 由 `Responses` 统一解析。
@@ -92,7 +92,7 @@ Level 1 通信（主机侧仅实现 EMV T=0 GET RESPONSE 检索，见
 | `TransactionFlow` | `kernel`（包私有） | GPO 之后的全部流程，参数化为 `Selection` + `CvmPerformer`；每步一个私有方法 |
 | `Selection` | `kernel.core` | 应用选择策略接口 |
 | `PpseSelection` / `PseSelection` | `kernel.entry` | 非接触 PPSE / 接触 PSE 的 APDU 级选择（`implements Selection`） |
-| `CvmPerformer` | `kernel.analysis` | 执行 CVM List 选中的 CVM（离线 PIN）；null 表示不执行离线 CVM |
+| `CvmPerformer` | `kernel.core` | 执行 CVM List 选中的 CVM（离线 PIN）；`UNSUPPORTED` 表示不执行离线 CVM |
 | `Issuer` / `Authorization` | `kernel.core` | 联机授权回调（ARC + 发卡行认证数据 + 可选脚本），回调可读 `TransactionResult` |
 | `KernelListener` | `kernel.core` | 进度回调（Book 3 §10 步骤 / 候选表 / Outcome），默认 `NONE` |
 | `KernelException`（+`TransactionException`/`TransportException`/`EndApplicationException`） | `kernel.core` | `run` 的受检异常层次 |

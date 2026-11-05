@@ -1,29 +1,21 @@
 package card42.host.emrtd.pa;
 
 import java.io.ByteArrayInputStream;
-import java.math.BigInteger;
-import java.security.PublicKey;
-import java.security.cert.CertificateExpiredException;
 import java.security.cert.CertificateFactory;
-import java.security.cert.CertificateNotYetValidException;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 
 import javax.smartcardio.ResponseAPDU;
 
-import card42.host.common.util.Hex;
 import card42.host.emrtd.access.LdsReader;
 import card42.host.emrtd.lds.lds2.CertificateRecord;
-import card42.host.emrtd.lds.lds2.Lds2VerificationView;
+import card42.host.emrtd.lds.lds2.Lds2File;
 import card42.host.emrtd.lds.lds2.Lds2Record;
+import card42.host.emrtd.lds.lds2.Lds2VerificationView;
 import card42.host.emrtd.lds.common.LdsFileUtil;
 import card42.host.emrtd.transport.EmrtdTerminal;
 
@@ -114,14 +106,14 @@ public final class Lds2Verifier {
 
     /** One record's signature and signer-certificate verification result. */
     public static final class Verification {
-        public final String label;
+        public final Lds2File file;
         public final boolean signatureValid;
         public final CertificateCheck certificate;
         public final List<String> problems;
 
-        Verification(String label, boolean signatureValid, CertificateCheck certificate,
+        Verification(Lds2File file, boolean signatureValid, CertificateCheck certificate,
                      List<String> problems) {
-            this.label = label;
+            this.file = file;
             this.signatureValid = signatureValid;
             this.certificate = certificate;
             this.problems = Collections.unmodifiableList(new ArrayList<String>(problems));
@@ -131,13 +123,8 @@ public final class Lds2Verifier {
             return signatureValid && certificate != null && certificate.valid();
         }
 
-        /** Signature + profile valid; used when the caller has no CSCA store. */
-        public boolean validWithoutTrust() {
-            return signatureValid && certificate != null && certificate.profileValid;
-        }
-
         public Lds2VerificationView view() {
-            return new Lds2VerificationView(label, signatureValid,
+            return new Lds2VerificationView(file, signatureValid,
                     certificate == null ? null : certificate.view(), problems);
         }
     }
@@ -209,20 +196,16 @@ public final class Lds2Verifier {
                 .generateCertificate(new ByteArrayInputStream(der));
     }
 
-    public static Map<String, List<Verification>> verifyGroups(EmrtdTerminal terminal,
-            Map<String, List<byte[]>> groups, String application, CscaKeyStore trust)
+    public static Map<Lds2File, List<Verification>> verifyGroups(EmrtdTerminal terminal,
+            Map<Lds2File, List<byte[]>> groups, String application, CscaKeyStore trust)
             throws Exception {
         return Lds2RecordVerifier.verifyGroups(terminal, groups, application, trust);
     }
 
-    public static Verification verifyRecord(byte[] raw, String label, X509Certificate signer,
+    public static Verification verifyRecord(byte[] raw, Lds2File file, X509Certificate signer,
             CertificateRecord signerRecord, String application, CscaKeyStore trust) {
-        return Lds2RecordVerifier.verifyRecord(raw, label, signer, signerRecord,
+        return Lds2RecordVerifier.verifyRecord(raw, file, signer, signerRecord,
                 application, trust);
-    }
-
-    public static Integer certificateReference(Lds2Record record) {
-        return record.certificateReference();
     }
 
 }

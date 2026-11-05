@@ -42,7 +42,7 @@ final class OfflinePinCvmTest {
         TransactionRequest data = new TransactionRequest(TerminalConfig.forContact().build());
         TransactionResultWriter result = TransactionResult.newWriter().tvr(Tvr.blank());
         OfflinePinCvm cvm = new OfflinePinCvm(pin("1234"), new Terminal(ch), data,
-                result);
+                result, null);
         Asserts.eq(Cvm.RESULT_FAILED, cvm.perform(Cvm.CVM_PLAINTEXT_PIN_ICC, 0),
                 "PTC=0 offline PIN fails");
         Asserts.check(Tvr.isSet(result.tvr(), 2, Tvr.PIN_TRY_LIMIT_EXCEEDED),
@@ -55,7 +55,7 @@ final class OfflinePinCvmTest {
         ch.push(0x9000);
         data = new TransactionRequest(TerminalConfig.forContact().build());
         result = TransactionResult.newWriter().tvr(Tvr.blank());
-        cvm = new OfflinePinCvm(pin("1234"), new Terminal(ch), data, result);
+        cvm = new OfflinePinCvm(pin("1234"), new Terminal(ch), data, result, null);
         Asserts.eq(Cvm.RESULT_SUCCESSFUL, cvm.perform(Cvm.CVM_PLAINTEXT_PIN_ICC, 0),
                 "successful offline PIN");
         Asserts.eq(1, ch.verifies, "one VERIFY was sent");
@@ -68,7 +68,7 @@ final class OfflinePinCvmTest {
         ch.push(0x6984);
         data = new TransactionRequest(TerminalConfig.forContact().build());
         result = TransactionResult.newWriter().tvr(Tvr.blank());
-        cvm = new OfflinePinCvm(pin("1234"), new Terminal(ch), data, result);
+        cvm = new OfflinePinCvm(pin("1234"), new Terminal(ch), data, result, null);
         Asserts.eq(Cvm.RESULT_FAILED, cvm.perform(Cvm.CVM_PLAINTEXT_PIN_ICC, 0),
                 "6984 offline PIN fails");
         Asserts.check(Tvr.isSet(result.tvr(), 2, Tvr.PIN_TRY_LIMIT_EXCEEDED),
@@ -80,7 +80,7 @@ final class OfflinePinCvmTest {
         ch.push(0x63C0);
         data = new TransactionRequest(TerminalConfig.forContact().build());
         result = TransactionResult.newWriter().tvr(Tvr.blank());
-        cvm = new OfflinePinCvm(pin("1234"), new Terminal(ch), data, result);
+        cvm = new OfflinePinCvm(pin("1234"), new Terminal(ch), data, result, null);
         Asserts.eq(Cvm.RESULT_FAILED, cvm.perform(Cvm.CVM_PLAINTEXT_PIN_ICC, 0),
                 "63C0 offline PIN fails");
         Asserts.check(Tvr.isSet(result.tvr(), 2, Tvr.PIN_TRY_LIMIT_EXCEEDED),
@@ -92,7 +92,7 @@ final class OfflinePinCvmTest {
         ch.push(0x63C1);
         data = new TransactionRequest(TerminalConfig.forContact().build());
         result = TransactionResult.newWriter().tvr(Tvr.blank());
-        cvm = new OfflinePinCvm(pin("1234"), new Terminal(ch), data, result);
+        cvm = new OfflinePinCvm(pin("1234"), new Terminal(ch), data, result, null);
         Asserts.eq(Cvm.RESULT_FAILED, cvm.perform(Cvm.CVM_PLAINTEXT_PIN_ICC, 0),
                 "63C1 offline PIN fails");
         Asserts.check(!Tvr.isSet(result.tvr(), 2, Tvr.PIN_TRY_LIMIT_EXCEEDED),
@@ -103,7 +103,7 @@ final class OfflinePinCvmTest {
         ch.ptc = 3;
         data = new TransactionRequest(TerminalConfig.forContact().build());
         result = TransactionResult.newWriter().tvr(Tvr.blank());
-        cvm = new OfflinePinCvm(pin(null), new Terminal(ch), data, result);
+        cvm = new OfflinePinCvm(pin(null), new Terminal(ch), data, result, null);
         Asserts.eq(Cvm.RESULT_FAILED, cvm.perform(Cvm.CVM_PLAINTEXT_PIN_ICC, 0),
                 "bypassed PIN fails");
         Asserts.check(Tvr.isSet(result.tvr(), 2, Tvr.PIN_NOT_ENTERED),

@@ -11,14 +11,14 @@ import java.util.List;
  */
 public final class Lds2VerificationView {
 
-    public final String label;
+    public final Lds2File file;
     public final boolean signatureValid;
     public final CertificateView certificate;
     public final List<String> problems;
 
-    public Lds2VerificationView(String label, boolean signatureValid,
+    public Lds2VerificationView(Lds2File file, boolean signatureValid,
                                 CertificateView certificate, List<String> problems) {
-        this.label = label;
+        this.file = file;
         this.signatureValid = signatureValid;
         this.certificate = certificate;
         this.problems = Collections.unmodifiableList(
@@ -27,10 +27,6 @@ public final class Lds2VerificationView {
 
     public boolean valid() {
         return signatureValid && certificate != null && certificate.valid();
-    }
-
-    public boolean validWithoutTrust() {
-        return signatureValid && certificate != null && certificate.profileValid;
     }
 
     /** Certificate profile/trust fields needed by the report. */

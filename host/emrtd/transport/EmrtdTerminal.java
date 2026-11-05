@@ -37,10 +37,6 @@ public final class EmrtdTerminal {
         this.sm = sm;
     }
 
-    public boolean hasSecureMessaging() {
-        return sm != null;
-    }
-
     /** SELECT the LDS1 application by DF name. */
     public ResponseAPDU selectLds1() throws Exception {
         return base.select(LDS1_AID);

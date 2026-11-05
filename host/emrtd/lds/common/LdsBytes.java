@@ -21,14 +21,6 @@ public final class LdsBytes {
         return ((buf[off] & 0xFF) << 8) | (buf[off + 1] & 0xFF);
     }
 
-    public static int u24(byte[] buf, int off) {
-        if (off < 0 || off + 3 > buf.length) {
-            return -1;
-        }
-        return ((buf[off] & 0xFF) << 16) | ((buf[off + 1] & 0xFF) << 8)
-                | (buf[off + 2] & 0xFF);
-    }
-
     /** An unsigned 32-bit value as a long, or -1. */
     public static long u32(byte[] buf, int off) {
         if (off < 0 || off + 4 > buf.length) {

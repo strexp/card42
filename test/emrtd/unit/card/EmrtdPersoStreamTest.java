@@ -12,7 +12,6 @@ import card42.emrtd.Lds2RecordFile;
 import card42.emrtd.Lds2TransparentFile;
 import card42.emrtd.LdsCatalog;
 import card42.emrtd.LdsFile;
-import card42.emrtd.LdsFileSystem;
 import card42.emrtd.LdsMfStore;
 import card42.emrtd.LdsPerso;
 import card42.emrtd.PaceSeedSink;

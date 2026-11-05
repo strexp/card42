@@ -7,6 +7,7 @@ import java.security.cert.X509Certificate;
 import card42.host.emrtd.lds.lds2.CertificateRecord;
 import card42.host.emrtd.lds.lds2.CertificateRecordBuilder;
 import card42.host.emrtd.lds.common.CmsSignedData;
+import card42.host.emrtd.lds.lds2.Lds2File;
 import card42.host.emrtd.lds.lds2.Lds2Record;
 import card42.host.emrtd.lds.lds2.Lds2Signature;
 import card42.host.emrtd.lds.lds2.TravelRecord;
@@ -36,7 +37,7 @@ final class Lds2VerifierTest {
                 .certificate(signer.getEncoded())
                 .build();
         CertificateRecord certRecord = (CertificateRecord) Lds2Record.parse(
-                "EF.Certificates (011A)", certRecordBytes);
+                Lds2Record.Kind.CERTIFICATE, certRecordBytes);
         Lds2Verifier.CertificateCheck good = Lds2Verifier.checkCertificate(
                 signer, certRecord, Lds2Verifier.APP_TRAVEL, trust);
         Asserts.check(good.profileValid && good.trusted && good.valid(),
@@ -47,12 +48,12 @@ final class Lds2VerifierTest {
                 .inspectionLocation("SFO").inspectorReference("SFO00001")
                 .certificateReference(1).build(key);
         Lds2Verifier.Verification result = Lds2Verifier.verifyRecord(
-                travel, "EF.EntryRecords (0101)", signer, certRecord,
+                travel, Lds2File.ENTRY, signer, certRecord,
                 Lds2Verifier.APP_TRAVEL, trust);
         Asserts.check(result.valid(), "LDS2 record signature + profile + trust validate");
 
         TravelRecord record = (TravelRecord) Lds2Record.parse(
-                "EF.EntryRecords (0101)", travel);
+                Lds2Record.Kind.TRAVEL, travel);
         byte[] tampered = record.signedInfoTlv();
         tampered[tampered.length - 1] ^= 0x01;
         Asserts.check(!Lds2Signature.verify(signer.getPublicKey(), tampered,

@@ -38,12 +38,6 @@ import javacardx.crypto.Cipher;
 
 public class SecureMessaging {
 
-    /** Longest secured command data field handled (post-issuance commands). */
-    private static final short SCRATCH_SIZE = (short) 64;
-    /** Larger MAC input buffer needed by the 16-byte AES block size
-     * (EMV v4.4 Book 2 Annex A1.2.2). */
-    private static final short SCRATCH_SIZE_AES = (short) 96;
-
     private final EMVProtocolState protocolState;
     private final CryptoProfile profile;
 

@@ -8,7 +8,6 @@ import javax.smartcardio.ResponseAPDU;
 import card42.host.common.codec.Tags;
 import card42.host.emv.kernel.core.ConfirmationProvider;
 import card42.host.emv.kernel.core.Selection;
-import card42.host.emv.kernel.core.TransactionResult;
 import card42.host.emv.kernel.core.TransactionResultWriter;
 import card42.host.emv.kernel.data.TransactionRequest;
 import card42.host.emv.lib.Terminal;

@@ -15,6 +15,7 @@ import card42.host.emrtd.lds.lds1.Dg15;
 import card42.host.emrtd.lds.lds2.CertificateRecord;
 import card42.host.emrtd.lds.lds2.CertificateRecordBuilder;
 import card42.host.emrtd.lds.lds1.Dg2;
+import card42.host.emrtd.lds.lds2.Lds2File;
 import card42.host.emrtd.lds.lds2.Lds2Record;
 import card42.host.emrtd.lds.lds2.TravelRecord;
 import card42.host.emrtd.lds.lds2.TravelRecordBuilder;
@@ -85,8 +86,8 @@ final class PassportReportTest {
      */
     private static void lds2Records() throws Exception {
         byte[] record = Hex.parse("5F440355534173035F45015F3701005F380101");
-        Map<String, List<byte[]>> groups = new LinkedHashMap<>();
-        groups.put("EF.EntryRecords (0101)", List.of(record));
+        Map<Lds2File, List<byte[]>> groups = new LinkedHashMap<>();
+        groups.put(Lds2File.ENTRY, List.of(record));
         String text = PassportReport.lds2Text(null, groups);
         Asserts.check(text.contains("tags: 5F44 73 5F37 5F38"),
                 "LDS2 report lists the top-level record DOs (" + text + ")");
@@ -107,8 +108,8 @@ final class PassportReportTest {
                 tlv(0x5F4A, ascii("SFO00001")));
         byte[] travel = cat(tlv(0x5F44, ascii("USA")), tlv(0x73, travelInfo),
                 tlv(0x5F37, new byte[] { 1, 2, 3, 4 }), tlv(0x5F38, new byte[] { 1 }));
-        Map<String, List<byte[]>> travelGroups = new LinkedHashMap<>();
-        travelGroups.put("EF.EntryRecords (0101)", List.of(travel));
+        Map<Lds2File, List<byte[]>> travelGroups = new LinkedHashMap<>();
+        travelGroups.put(Lds2File.ENTRY, List.of(travel));
         String travelText = PassportReport.lds2Text(null, travelGroups);
         Asserts.check(travelText.contains("travelDate        : 20260101")
                         && travelText.contains("inspectionAuthority: CBP"),
@@ -136,8 +137,8 @@ final class PassportReportTest {
                 tlv(0x5F1F, ascii("V<NLDDOE<<JOHN<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<")));
         byte[] visa = cat(tlv(0x5F28, ascii("NLD")), tlv(0x71, visaInfo),
                 tlv(0x5F37, new byte[] { 9, 9 }), tlv(0x5F38, new byte[] { 2 }));
-        Map<String, List<byte[]>> visaGroups = new LinkedHashMap<>();
-        visaGroups.put("EF.VisaRecords (0103)", List.of(visa));
+        Map<Lds2File, List<byte[]>> visaGroups = new LinkedHashMap<>();
+        visaGroups.put(Lds2File.VISA, List.of(visa));
         String visaText = PassportReport.lds2Text(null, visaGroups);
         Asserts.check(visaText.contains("issuingState      : NLD")
                         && visaText.contains("documentType      : VS")
@@ -152,8 +153,8 @@ final class PassportReportTest {
         // EF.Certificates: 5F3A { country || serial } || 72 { X.509 }.
         byte[] cert = cat(tlv(0x5F3A, Hex.parse("55530102")),
                 tlv(0x72, Hex.parse("3003010203")));
-        Map<String, List<byte[]>> certGroups = new LinkedHashMap<>();
-        certGroups.put("EF.Certificates (011A)", List.of(cert));
+        Map<Lds2File, List<byte[]>> certGroups = new LinkedHashMap<>();
+        certGroups.put(Lds2File.CERTIFICATES, List.of(cert));
         String certText = PassportReport.lds2Text(null, certGroups);
         Asserts.check(certText.contains("country           : US")
                         && certText.contains("serialNumber      : 0102"),
@@ -177,7 +178,7 @@ final class PassportReportTest {
                 .inspectionLocation("SFO").inspectorReference("SFO00001")
                 .certificateReference(1).build(key);
         TravelRecord travelRecord = (TravelRecord) Lds2Record.parse(
-                "EF.EntryRecords (0101)", travel);
+                Lds2Record.Kind.TRAVEL, travel);
         Asserts.check(travelRecord.wellFormed && "USA".equals(travelRecord.state)
                         && "20260101".equals(travelRecord.travelDate()),
                 "TravelRecordBuilder round-trips through TravelRecord");
@@ -191,7 +192,7 @@ final class PassportReportTest {
                 .mrz("V<NLDDOE<<JOHN<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<")
                 .certificateReference(2).build(key);
         VisaRecord visaRecord = (VisaRecord) Lds2Record.parse(
-                "EF.VisaRecords (0103)", visa);
+                Lds2Record.Kind.VISA, visa);
         Asserts.check(visaRecord.wellFormed && "NLD".equals(visaRecord.issuingState)
                         && "VS".equals(visaRecord.documentType())
                         && Integer.valueOf(2).equals(visaRecord.certificateReference),
@@ -201,7 +202,7 @@ final class PassportReportTest {
                 .serialNumber(Hex.parse("0102")).certificate(Hex.parse("3003010203"))
                 .build();
         CertificateRecord certRecord = (CertificateRecord) Lds2Record.parse(
-                "EF.Certificates (011A)", cert);
+                Lds2Record.Kind.CERTIFICATE, cert);
         Asserts.check(certRecord.wellFormed && "US".equals(certRecord.country)
                         && "0102".equals(certRecord.serialNumber),
                 "CertificateRecordBuilder round-trips through CertificateRecord");

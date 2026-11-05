@@ -93,14 +93,6 @@ public final class Iso9797 {
         return cipher.doFinal(block8);
     }
 
-    /** 3DES ECB decryption (no padding). */
-    public static byte[] des3EcbDecrypt(byte[] key16, byte[] block8)
-            throws GeneralSecurityException {
-        Cipher cipher = Cipher.getInstance("DESede/ECB/NoPadding");
-        cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(expandKey(key16), "DESede"));
-        return cipher.doFinal(block8);
-    }
-
     /** 3DES CBC encryption with an explicit IV (no padding). */
     public static byte[] des3CbcEncrypt(byte[] key16, byte[] iv8, byte[] data)
             throws GeneralSecurityException {

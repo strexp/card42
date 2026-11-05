@@ -31,16 +31,16 @@ import card42.host.emrtd.lds.security.SecurityInfo;
  * @author card42
  */
 
-final class SampleData {
+public final class SampleData {
 
     /** The card42 demo TD3 MRZ (ICAO Doc 9303-4 field layout). */
-    static final String LINE1 = "P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<";
-    static final String LINE2 = "L898902C<3UTO6908061F9406236ZE184226B<<<<<14";
-    static final String DOCUMENT_NUMBER = "L898902C<";
-    static final String DATE_OF_BIRTH = "690806";
-    static final String DATE_OF_EXPIRY = "940623";
+    public static final String LINE1 = "P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<";
+    public static final String LINE2 = "L898902C<3UTO6908061F9406236ZE184226B<<<<<14";
+    public static final String DOCUMENT_NUMBER = "L898902C<";
+    public static final String DATE_OF_BIRTH = "690806";
+    public static final String DATE_OF_EXPIRY = "940623";
     /** Demo Card Access Number for PACE with password reference 0x02. */
-    static final String CARD_ACCESS_NUMBER = "123456";
+    public static final String CARD_ACCESS_NUMBER = "123456";
 
     /** Demo pre-personalization date, earlier than the demo certificates' Effective Date. */
     static final String TA_CURRENT_DATE = "240101";

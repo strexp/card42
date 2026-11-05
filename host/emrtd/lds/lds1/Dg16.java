@@ -69,7 +69,7 @@ public final class Dg16 implements LdsDataGroup {
             issues.add(LdsIssue.warn(LdsIssue.Code.MISSING_MANDATORY, 16, 0,
                     "DG16 has no person template (A1..An)"));
         } else {
-            status = hasProblems(issues) ? ParseStatus.PARTIAL : ParseStatus.OK;
+            status = LdsIssue.hasProblems(issues) ? ParseStatus.PARTIAL : ParseStatus.OK;
         }
         return new Dg16(dg16, persons, declared, status, issues);
     }
@@ -144,14 +144,6 @@ public final class Dg16 implements LdsDataGroup {
         return LdsText.utf8OrLatin1(value).text;
     }
 
-    private static boolean hasProblems(List<LdsIssue> issues) {
-        for (LdsIssue issue : issues) {
-            if (issue.severity != LdsIssue.Severity.INFO) {
-                return true;
-            }
-        }
-        return false;
-    }
 
     @Override
     public int dg() {

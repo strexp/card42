@@ -1,5 +1,7 @@
 package card42.test;
 
+import card42.host.emrtd.tools.SampleData;
+
 import java.security.SecureRandom;
 
 import javax.smartcardio.Card;
@@ -17,7 +19,6 @@ import card42.host.emrtd.lds.common.LdsFileUtil;
 import card42.host.emrtd.lds.security.ChipAuthenticationInfo;
 import card42.host.emrtd.lds.security.PaceInfo;
 import card42.host.emrtd.lds.security.SecurityInfo;
-import card42.host.emrtd.tools.EmrtdPersoExporter;
 import card42.host.emrtd.transport.EmrtdTerminal;
 
 /**
@@ -83,9 +84,9 @@ public final class EmrtdLds2AlgorithmsIntegrationTest {
         Checks.check("EF.CardAccess advertises PACE ECDH-GM AES-128", aesPace != null);
 
         Pace.Session pace = Pace.authenticate(terminal,
-                Pace.keySeed(EmrtdPersoExporter.DOCUMENT_NUMBER,
-                        EmrtdPersoExporter.DATE_OF_BIRTH,
-                        EmrtdPersoExporter.DATE_OF_EXPIRY),
+                Pace.keySeed(SampleData.DOCUMENT_NUMBER,
+                        SampleData.DATE_OF_BIRTH,
+                        SampleData.DATE_OF_EXPIRY),
                 Pace.OID_AES_128);
         terminal.setSecureMessaging(pace.secureMessaging());
         Checks.check("PACE AES-128 uses AES secure messaging",
@@ -128,7 +129,7 @@ public final class EmrtdLds2AlgorithmsIntegrationTest {
         Checks.check("re-SELECT Travel for PACE-CAN",
                 terminal.selectApplication(LdsFileUtil.AID_TRAVEL).getSW(), 0x9000);
         Pace.Session pace = Pace.authenticateCan(terminal,
-                EmrtdPersoExporter.CARD_ACCESS_NUMBER);
+                SampleData.CARD_ACCESS_NUMBER);
         terminal.setSecureMessaging(pace.secureMessaging());
         Checks.check("PACE-CAN established on the LDS2 Travel application", true);
         TaSupport.authenticate(terminal, pace, new SecureRandom());
@@ -146,8 +147,8 @@ public final class EmrtdLds2AlgorithmsIntegrationTest {
         terminal.setSecureMessaging(null);
         Checks.check("re-SELECT Travel for TA RSA-PSS",
                 terminal.selectApplication(LdsFileUtil.AID_TRAVEL).getSW(), 0x9000);
-        Pace.Session pace = Pace.authenticate(terminal, EmrtdPersoExporter.DOCUMENT_NUMBER,
-                EmrtdPersoExporter.DATE_OF_BIRTH, EmrtdPersoExporter.DATE_OF_EXPIRY);
+        Pace.Session pace = Pace.authenticate(terminal, SampleData.DOCUMENT_NUMBER,
+                SampleData.DATE_OF_BIRTH, SampleData.DATE_OF_EXPIRY);
         terminal.setSecureMessaging(pace.secureMessaging());
         ChipAuth.Result ca = TaSupport.chipAuthentication(terminal);
         TaSupport.terminalAuthentication(terminal, pace,

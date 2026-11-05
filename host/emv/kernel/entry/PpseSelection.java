@@ -10,7 +10,6 @@ import card42.host.emv.kernel.core.EndApplicationException;
 import card42.host.emv.kernel.core.KernelListener;
 import card42.host.emv.kernel.core.Outcome;
 import card42.host.emv.kernel.core.Selection;
-import card42.host.emv.kernel.core.TransactionResult;
 import card42.host.emv.kernel.core.TransactionResultWriter;
 import card42.host.common.util.Bcd;
 import card42.host.emv.kernel.data.TransactionRequest;

@@ -176,7 +176,7 @@ host/emrtd/     card42.host.emrtd：transport/EmrtdTerminal；
                 lds/lds1/（Dg1 / Mrz / Dg2 / FaceImage / Dg3 / FingerImage /
                 Dg4 / IrisImage / Dg5 / Dg7 / Dg8 / Dg9 / Dg10 / Dg11 / Dg12 /
                 Dg13 / Dg16 / PersonToNotify / Dg15 / Dg / Com）；
-                lds/lds2/（Lds2Record / TravelRecord / VisaRecord / BiometricsRecord /
+                lds/lds2/（Lds2File / Lds2Record / TravelRecord / VisaRecord / BiometricsRecord /
                 CertificateRecord / 各 RecordBuilder / Lds2Signature / Mrv）；
                 lds/security/（SecurityInfo / UnknownSecurityInfo / PaceInfo /
                 ChipAuthenticationInfo / ChipAuthenticationPublicKeyInfo /

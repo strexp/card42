@@ -20,14 +20,14 @@ import card42.common.TransientBuffers;
  * response that {@code wrap} reads while writing {@link #io}, so it must stay
  * a distinct array.
  *
- * <p>{@link #io} and {@link #response} (576 B) are allocated once, in
+ * <p>{@link #io} and {@link #response} (768 B) are allocated once, in
  * {@link #init()} during installation; no command path allocates them.
  * {@link #initSession()} adds the BAC/PACE/Chip-Authentication session keys and
  * the BAC command scratch as package-shared transient arrays: they were
  * per-instance persistent arrays, so every session re-derived and zeroized
  * them into EEPROM.
  *
- * <p>{@link #raw} (320 B, extended commands only) is deliberately a
+ * <p>{@link #raw} (512 B, extended commands only) is deliberately a
  * <em>persistent</em> (EEPROM) array.  The J3R180 eMRTD transient context
  * (measured ~2056 B) is nearly exhausted by io/response plus {@code SmScratch}
  * and the per-instance MAC scratch; trading this rarely-used extended-command
@@ -152,7 +152,7 @@ final class EmrtdScratch {
 
     /**
      * Allocates the BAC/PACE/Chip-Authentication session state once, at install;
-     * idempotent.  Called after {@code SmScratch.init()} so the 352-byte SM
+     * idempotent.  Called after {@code SmScratch.init()} so the 512-byte SM
      * framing scratch (written by every secure-messaging response) keeps the
      * transient budget ahead of these smaller session buffers.
      */

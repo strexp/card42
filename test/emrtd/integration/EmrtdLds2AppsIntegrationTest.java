@@ -1,5 +1,7 @@
 package card42.test;
 
+import card42.host.emrtd.tools.SampleData;
+
 import java.util.List;
 
 import javax.smartcardio.Card;
@@ -66,8 +68,8 @@ public final class EmrtdLds2AppsIntegrationTest {
                 LdsFileUtil.sfi(LdsFileUtil.FID_VISA_RECORDS), 1, false, LdsReader.CHUNK);
         Checks.check("Visa READ RECORD before PACE -> 6982", beforePace.getSW(), 0x6982);
 
-        Pace.Session visaPace = Pace.authenticate(terminal, EmrtdPersoExporter.DOCUMENT_NUMBER,
-                EmrtdPersoExporter.DATE_OF_BIRTH, EmrtdPersoExporter.DATE_OF_EXPIRY);
+        Pace.Session visaPace = Pace.authenticate(terminal, SampleData.DOCUMENT_NUMBER,
+                SampleData.DATE_OF_BIRTH, SampleData.DATE_OF_EXPIRY);
         terminal.setSecureMessaging(visaPace.secureMessaging());
         Checks.check("PACE established on the Visa application", true);
         TaSupport.authenticate(terminal, visaPace, new java.security.SecureRandom());
@@ -80,9 +82,9 @@ public final class EmrtdLds2AppsIntegrationTest {
                 new String(visa.get(0), java.nio.charset.StandardCharsets.US_ASCII)
                         .contains("JPN"));
         VisaRecord firstVisa = (VisaRecord) Lds2Record.parse(
-                "EF.VisaRecords (0103)", visa.get(0));
+                Lds2Record.Kind.VISA, visa.get(0));
         VisaRecord secondVisa = (VisaRecord) Lds2Record.parse(
-                "EF.VisaRecords (0103)", visa.get(1));
+                Lds2Record.Kind.VISA, visa.get(1));
         Checks.check("visa records are spec-conformant Table 90 records",
                 firstVisa.wellFormed && secondVisa.wellFormed);
         Checks.check("visa fields are decoded",
@@ -101,15 +103,15 @@ public final class EmrtdLds2AppsIntegrationTest {
                 terminal.selectFile(LdsFileUtil.FID_BIOMETRICS).getSW(), 0x6982);
 
         Pace.Session biometricsPace = Pace.authenticate(terminal,
-                EmrtdPersoExporter.DOCUMENT_NUMBER, EmrtdPersoExporter.DATE_OF_BIRTH,
-                EmrtdPersoExporter.DATE_OF_EXPIRY);
+                SampleData.DOCUMENT_NUMBER, SampleData.DATE_OF_BIRTH,
+                SampleData.DATE_OF_EXPIRY);
         terminal.setSecureMessaging(biometricsPace.secureMessaging());
         Checks.check("PACE established on the Biometrics application", true);
         TaSupport.authenticate(terminal, biometricsPace, new java.security.SecureRandom());
         Checks.check("Chip + Terminal Authentication on the Biometrics application", true);
         byte[] biometrics = LdsReader.read(terminal, LdsFileUtil.FID_BIOMETRICS);
         BiometricsRecord biometricsRecord = (BiometricsRecord) Lds2Record.parse(
-                "EF.Biometrics1 (0201)", biometrics);
+                Lds2Record.Kind.BIOMETRICS, biometrics);
         Checks.check("EF.Biometrics1 is a signed 7F2E wrapper", biometricsRecord.wellFormed);
         Checks.bytes(Hex.parse("7F611002010102020304050608010A0B0C0D0E0F10"),
                 biometricsRecord.biometrics, "EF.Biometrics1 biometric data");
@@ -124,7 +126,7 @@ public final class EmrtdLds2AppsIntegrationTest {
         Checks.check("re-SELECT Additional Biometrics for PACE-CAN",
                 terminal.selectApplication(LdsFileUtil.AID_BIOMETRICS).getSW(), 0x9000);
         Pace.Session canPace = Pace.authenticateCan(terminal,
-                EmrtdPersoExporter.CARD_ACCESS_NUMBER);
+                SampleData.CARD_ACCESS_NUMBER);
         terminal.setSecureMessaging(canPace.secureMessaging());
         Checks.check("PACE-CAN established on the Biometrics application", true);
         TaSupport.authenticate(terminal, canPace, new java.security.SecureRandom());

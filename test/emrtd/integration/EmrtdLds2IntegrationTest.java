@@ -1,5 +1,7 @@
 package card42.test;
 
+import card42.host.emrtd.tools.SampleData;
+
 import java.util.List;
 
 import javax.smartcardio.Card;
@@ -15,7 +17,6 @@ import card42.host.emrtd.lds.lds2.Lds2Record;
 import card42.host.emrtd.lds.common.LdsFileUtil;
 import card42.host.emrtd.lds.lds2.TravelRecord;
 import card42.host.emrtd.access.LdsReader;
-import card42.host.emrtd.tools.EmrtdPersoExporter;
 import card42.host.emrtd.transport.EmrtdTerminal;
 
 /**
@@ -84,8 +85,8 @@ public final class EmrtdLds2IntegrationTest {
         Checks.check("LDS2 READ RECORD before PACE -> 6982", beforePace.getSW(), 0x6982);
 
         // Establish PACE with the MRZ; every LDS2 access is now authorized.
-        Pace.Session pace = Pace.authenticate(terminal, EmrtdPersoExporter.DOCUMENT_NUMBER,
-                EmrtdPersoExporter.DATE_OF_BIRTH, EmrtdPersoExporter.DATE_OF_EXPIRY);
+        Pace.Session pace = Pace.authenticate(terminal, SampleData.DOCUMENT_NUMBER,
+                SampleData.DATE_OF_BIRTH, SampleData.DATE_OF_EXPIRY);
         terminal.setSecureMessaging(pace.secureMessaging());
         Checks.check("PACE established on the Travel application", true);
         TaSupport.authenticate(terminal, pace, new java.security.SecureRandom());
@@ -102,9 +103,9 @@ public final class EmrtdLds2IntegrationTest {
                         .contains("NLD"));
 
         TravelRecord firstEntry = (TravelRecord) Lds2Record.parse(
-                "EF.EntryRecords (0101)", records.get(0));
+                Lds2Record.Kind.TRAVEL, records.get(0));
         TravelRecord secondEntry = (TravelRecord) Lds2Record.parse(
-                "EF.EntryRecords (0101)", records.get(1));
+                Lds2Record.Kind.TRAVEL, records.get(1));
         Checks.check("entry records are spec-conformant Table 86 records",
                 firstEntry.wellFormed && secondEntry.wellFormed);
         Checks.check("entry record fields are decoded",
@@ -116,7 +117,7 @@ public final class EmrtdLds2IntegrationTest {
                 LdsFileUtil.sfi(LdsFileUtil.FID_EXIT_RECORDS), 1);
         Checks.check("exit record is a spec-conformant Table 86 record",
                 !exits.isEmpty() && ((TravelRecord) Lds2Record.parse(
-                        "EF.ExitRecords (0102)", exits.get(0))).wellFormed);
+                        Lds2Record.Kind.TRAVEL, exits.get(0))).wellFormed);
 
         // EF.Certificates (011A, Doc 9303-10 §5.1.2): the LDS2 signer
         // certificate record; read access is PACE+TA (Travel bit b3).  The
@@ -125,7 +126,7 @@ public final class EmrtdLds2IntegrationTest {
         byte[] signer = LdsReader.readRecord(terminal,
                 LdsFileUtil.sfi(LdsFileUtil.FID_CERTIFICATES), 1);
         CertificateRecord signerRecord = (CertificateRecord) Lds2Record.parse(
-                "EF.Certificates (011A)", signer);
+                Lds2Record.Kind.CERTIFICATE, signer);
         Checks.check("EF.Certificates record 1 is a wrapped X.509 signer certificate",
                 signerRecord.wellFormed && signerRecord.certificate != null
                         && (signerRecord.certificate[0] & 0xFF) == 0x30);

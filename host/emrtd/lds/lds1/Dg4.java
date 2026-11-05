@@ -83,7 +83,7 @@ public final class Dg4 implements LdsDataGroup {
             issues.add(LdsIssue.warn(LdsIssue.Code.UNSUPPORTED_LAYOUT, 4, 0,
                     "DG4 template present but no iris image could be decoded"));
         } else {
-            status = hasProblems(issues) ? ParseStatus.PARTIAL : ParseStatus.OK;
+            status = LdsIssue.hasProblems(issues) ? ParseStatus.PARTIAL : ParseStatus.OK;
         }
         return new Dg4(dg4, irises, declared, status, issues);
     }
@@ -195,14 +195,6 @@ public final class Dg4 implements LdsDataGroup {
                 && (record[2] & 0xFF) == 'R' && record[3] == 0;
     }
 
-    private static boolean hasProblems(List<LdsIssue> issues) {
-        for (LdsIssue issue : issues) {
-            if (issue.severity != LdsIssue.Severity.INFO) {
-                return true;
-            }
-        }
-        return false;
-    }
 
     @Override
     public int dg() {

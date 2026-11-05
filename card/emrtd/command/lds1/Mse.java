@@ -4,7 +4,6 @@ import card42.common.Tlv;
 
 import javacard.framework.ISO7816;
 import javacard.framework.ISOException;
-import javacard.framework.Util;
 
 /* MANAGE SECURITY ENVIRONMENT / GENERAL AUTHENTICATE for Chip Authentication
  * (BSI TR-03110-3 A.4/B.2, ICAO Doc 9303-11 §6.2).

@@ -1,7 +1,6 @@
 package card42.host.emrtd.pa;
 
 import java.io.ByteArrayInputStream;
-import java.security.SignatureException;
 import java.security.cert.CertificateExpiredException;
 import java.security.cert.CertificateFactory;
 import java.security.cert.CertificateNotYetValidException;

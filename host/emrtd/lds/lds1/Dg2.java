@@ -101,7 +101,7 @@ public final class Dg2 implements LdsDataGroup {
                         "DG2 has no biometric template"));
             }
         } else {
-            status = hasProblems(issues) ? ParseStatus.PARTIAL : ParseStatus.OK;
+            status = LdsIssue.hasProblems(issues) ? ParseStatus.PARTIAL : ParseStatus.OK;
         }
         return new Dg2(dg2, faces, declared, status, issues);
     }
@@ -236,14 +236,6 @@ public final class Dg2 implements LdsDataGroup {
         return null;
     }
 
-    private static boolean hasProblems(List<LdsIssue> issues) {
-        for (LdsIssue issue : issues) {
-            if (issue.severity != LdsIssue.Severity.INFO) {
-                return true;
-            }
-        }
-        return false;
-    }
 
     @Override
     public int dg() {

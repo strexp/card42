@@ -3,12 +3,11 @@ package card42.host.emrtd.access.lds2;
 import java.security.cert.X509Certificate;
 import java.util.List;
 
+import card42.host.emrtd.access.LdsReader;
+import card42.host.emrtd.lds.common.LdsFileUtil;
 import card42.host.emrtd.lds.lds2.CertificateRecord;
 import card42.host.emrtd.lds.lds2.CertificateRecordBuilder;
-import card42.host.emrtd.access.LdsReader;
-import card42.host.emrtd.lds.lds2.CertificateRecord;
 import card42.host.emrtd.lds.lds2.Lds2Record;
-import card42.host.emrtd.lds.common.LdsFileUtil;
 import card42.host.emrtd.pa.CscaKeyStore;
 import card42.host.emrtd.pa.Lds2Verifier;
 import card42.host.emrtd.transport.EmrtdTerminal;
@@ -20,12 +19,28 @@ import card42.host.emrtd.transport.EmrtdTerminal;
  * existing certificate record or append a new one and use its number.
  *
  * <p>The signer certificate is validated against the LDS2 Signer profile
- * (Doc 9303-12 §7.1.2) and, when a CSCA store is supplied, against the trusted
- * CSCA chain before it is written.  The {@code 5F3A} country and serial are
- * derived from the certificate, never from a caller-supplied string, so a
- * record cannot claim a different country/serial than its certificate.
+ * (Doc 9303-12 §7.1.2) and the trusted CSCA chain before it is written.  The
+ * {@code 5F3A} country and serial are derived from the certificate, never from
+ * a caller-supplied string, so a record cannot claim a different country/serial
+ * than its certificate.
  */
 public final class Lds2CertificateStore {
+
+    /** The written/reused EF.Certificates record and its validated signer. */
+    public static final class Result {
+        public final int reference;
+        public final CertificateRecord record;
+        public final Lds2Verifier.CertificateCheck check;
+        public final boolean appended;
+
+        Result(int reference, CertificateRecord record,
+               Lds2Verifier.CertificateCheck check, boolean appended) {
+            this.reference = reference;
+            this.record = record;
+            this.check = check;
+            this.appended = appended;
+        }
+    }
 
     private Lds2CertificateStore() {
     }
@@ -36,52 +51,15 @@ public final class Lds2CertificateStore {
      *
      * @param application {@code travel}, {@code visa}, {@code biometrics}, or
      *                    null to accept any LDS2 Signer EKU
-     * @param trust       trusted CSCA store; a null store only checks the
-     *                    certificate profile (callers that write to a card
-     *                    should always pass it)
+     * @param trust       trusted CSCA store; required for a write
      */
-    public static int findOrAppend(EmrtdTerminal terminal, X509Certificate certificate,
-                                   String application, CscaKeyStore trust) throws Exception {
-        Lds2Verifier.CertificateCheck check =
-                Lds2Verifier.checkCertificate(certificate, null, application, trust);
-        requireConformant(check, trust != null);
-        return appendOrReuse(terminal, certificate, check.country);
-    }
-
-    /**
-     * Legacy entry point without an application/trust context.  It still
-     * enforces the LDS2 Signer profile and that the caller's country matches
-     * the certificate subject; new callers should use
-     * {@link #findOrAppend(EmrtdTerminal, X509Certificate, String, CscaKeyStore)}.
-     */
-    @Deprecated
-    public static int findOrAppend(EmrtdTerminal terminal, X509Certificate certificate,
-                                   String country) throws Exception {
-        Lds2Verifier.CertificateCheck check =
-                Lds2Verifier.checkCertificate(certificate, null, null, null);
-        if (!check.profileValid) {
-            throw new IllegalArgumentException("LDS2 signer certificate rejected: "
-                    + String.join("; ", check.problems));
-        }
-        if (country != null && check.country != null
-                && !country.equalsIgnoreCase(check.country)) {
+    public static Result findOrAppend(EmrtdTerminal terminal, X509Certificate certificate,
+                                      String application, CscaKeyStore trust) throws Exception {
+        if (trust == null) {
             throw new IllegalArgumentException(
-                    "5F3A country does not match the certificate subject C: "
-                            + country + " vs " + check.country);
+                    "an LDS2 Signer certificate needs a CSCA trust store");
         }
-        return appendOrReuse(terminal, certificate, check.country);
-    }
-
-    private static void requireConformant(Lds2Verifier.CertificateCheck check,
-                                          boolean trustRequired) {
-        if (!check.profileValid || (trustRequired && !check.trusted)) {
-            throw new IllegalArgumentException("LDS2 signer certificate rejected: "
-                    + String.join("; ", check.problems));
-        }
-    }
-
-    private static int appendOrReuse(EmrtdTerminal terminal, X509Certificate certificate,
-                                     String country) throws Exception {
+        String country = Lds2Verifier.subjectCountry(certificate);
         if (country == null || country.length() != 2) {
             throw new IllegalArgumentException(
                     "LDS2 signer certificate has no two-letter subject countryName");
@@ -94,19 +72,34 @@ public final class Lds2CertificateStore {
                     Lds2Record.Kind.CERTIFICATE, records.get(i));
             if (record.certificate != null
                     && java.util.Arrays.equals(record.certificate, encoded)) {
-                return i + 1;
+                Lds2Verifier.CertificateCheck check = Lds2Verifier.checkCertificate(
+                        certificate, record, application, trust);
+                requireConformant(check);
+                return new Result(i + 1, record, check, false);
             }
         }
         int reference = records.size() + 1;
         if (reference > 254) {
             throw new IllegalStateException("EF.Certificates record limit reached");
         }
-        byte[] record = new CertificateRecordBuilder()
+        byte[] recordBytes = new CertificateRecordBuilder()
                 .country(country)
                 .serialNumber(certificate.getSerialNumber().toByteArray())
                 .certificate(encoded)
                 .build();
-        Lds2RecordWriter.append(terminal, LdsFileUtil.FID_CERTIFICATES, record);
-        return reference;
+        CertificateRecord record = (CertificateRecord) Lds2Record.parse(
+                Lds2Record.Kind.CERTIFICATE, recordBytes);
+        Lds2Verifier.CertificateCheck check = Lds2Verifier.checkCertificate(
+                certificate, record, application, trust);
+        requireConformant(check);
+        Lds2RecordWriter.append(terminal, LdsFileUtil.FID_CERTIFICATES, recordBytes);
+        return new Result(reference, record, check, true);
+    }
+
+    private static void requireConformant(Lds2Verifier.CertificateCheck check) {
+        if (!check.profileValid || !check.trusted) {
+            throw new IllegalArgumentException("LDS2 signer certificate rejected: "
+                    + String.join("; ", check.problems));
+        }
     }
 }

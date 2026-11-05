@@ -136,7 +136,7 @@ public final class Dg12 implements LdsDataGroup {
         ParseStatus status;
         if (dg12 == null || dg12.length == 0) {
             status = ParseStatus.INVALID;
-        } else if (hasProblems(issues)) {
+        } else if (LdsIssue.hasProblems(issues)) {
             status = ParseStatus.PARTIAL;
         } else {
             status = ParseStatus.OK;
@@ -191,14 +191,6 @@ public final class Dg12 implements LdsDataGroup {
         return decoded.text;
     }
 
-    private static boolean hasProblems(List<LdsIssue> issues) {
-        for (LdsIssue issue : issues) {
-            if (issue.severity != LdsIssue.Severity.INFO) {
-                return true;
-            }
-        }
-        return false;
-    }
 
     @Override
     public int dg() {

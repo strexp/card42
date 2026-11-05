@@ -67,9 +67,4 @@ public final class CliSupport {
         return EXIT_DECLINED;
     }
 
-    /** Prints an unknown-command diagnostic and returns {@link #EXIT_USAGE}. */
-    public static int unknown(String kind, String name, PrintStream err) {
-        err.println("Unknown " + kind + ": " + name);
-        return EXIT_USAGE;
-    }
 }

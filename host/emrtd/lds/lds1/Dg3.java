@@ -89,7 +89,7 @@ public final class Dg3 implements LdsDataGroup {
         } else if (fingers.isEmpty()) {
             status = ParseStatus.PARTIAL;
         } else {
-            status = hasProblems(issues) ? ParseStatus.PARTIAL : ParseStatus.OK;
+            status = LdsIssue.hasProblems(issues) ? ParseStatus.PARTIAL : ParseStatus.OK;
         }
         return new Dg3(dg3, fingers, declared, minutiae, status, issues);
     }
@@ -195,14 +195,6 @@ public final class Dg3 implements LdsDataGroup {
                 && record[3] == 0;
     }
 
-    private static boolean hasProblems(List<LdsIssue> issues) {
-        for (LdsIssue issue : issues) {
-            if (issue.severity != LdsIssue.Severity.INFO) {
-                return true;
-            }
-        }
-        return false;
-    }
 
     @Override
     public int dg() {

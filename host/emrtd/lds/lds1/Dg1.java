@@ -108,20 +108,12 @@ public final class Dg1 implements LdsDataGroup {
         if (model == null || model.layout == Mrz.Layout.UNKNOWN) {
             status = ParseStatus.INVALID;
         } else {
-            status = hasProblems(issues) || model.status != ParseStatus.OK
+            status = LdsIssue.hasProblems(issues) || model.status != ParseStatus.OK
                     ? ParseStatus.PARTIAL : ParseStatus.OK;
         }
         return new Dg1(dg1, model, status, issues);
     }
 
-    private static boolean hasProblems(List<LdsIssue> issues) {
-        for (LdsIssue issue : issues) {
-            if (issue.severity != LdsIssue.Severity.INFO) {
-                return true;
-            }
-        }
-        return false;
-    }
 
     /** The complete MRZ model, or null when DG1 has no usable MRZ. */
     public Mrz mrz() {

@@ -12,9 +12,10 @@ import card42.host.emrtd.lds.lds1.Com;
 import card42.host.emrtd.lds.lds1.Dg1;
 import card42.host.emrtd.lds.lds1.Dg15;
 import card42.host.emrtd.lds.lds1.Dg2;
+import card42.host.emrtd.lds.lds2.Lds2File;
 import card42.host.emrtd.lds.lds2.Lds2Record;
-import card42.host.emrtd.lds.security.SecurityInfo;
 import card42.host.emrtd.lds.lds2.Lds2VerificationView;
+import card42.host.emrtd.lds.security.SecurityInfo;
 
 /**
  * Text / JSON rendering of a read eMRTD (H1.5).  It deliberately depends only
@@ -151,11 +152,11 @@ public final class PassportReport {
     }
 
     /**
-     * An LDS2 report over several named record EFs (Entry/Exit/Visa/Certificates),
-     * e.g. {@code "EF.EntryRecords (0101)" -> records}.  Top-level record DOs
-     * are listed in file order; use {@code -json=1} for the hex payloads.
+     * An LDS2 report over several record EFs (Entry/Exit/Visa/Certificates).
+     * Top-level record DOs are listed in file order; use {@code -json=1} for
+     * the hex payloads.
      */
-    public static String lds2Text(CardAccess access, Map<String, List<byte[]>> groups) {
+    public static String lds2Text(CardAccess access, Map<Lds2File, List<byte[]>> groups) {
         return lds2Text(access, groups, null);
     }
 
@@ -164,23 +165,23 @@ public final class PassportReport {
      * {@code verification} is supplied, each record is followed by its
      * signature/profile/trust status (Doc 9303-10 §5, Doc 9303-12 §7.1.2).
      */
-    public static String lds2Text(CardAccess access, Map<String, List<byte[]>> groups,
-                                  Map<String, List<Lds2VerificationView>> verification) {
+    public static String lds2Text(CardAccess access, Map<Lds2File, List<byte[]>> groups,
+                                  Map<Lds2File, List<Lds2VerificationView>> verification) {
         StringBuilder b = new StringBuilder();
         appendAccess(b, access);
         if (groups != null) {
-            for (Map.Entry<String, List<byte[]>> group : groups.entrySet()) {
+            for (Map.Entry<Lds2File, List<byte[]>> group : groups.entrySet()) {
                 List<byte[]> records = group.getValue();
                 List<Lds2VerificationView> results =
                         verification == null ? null : verification.get(group.getKey());
-                b.append(group.getKey()).append(": ").append(records.size())
+                b.append(group.getKey().label).append(": ").append(records.size())
                         .append(" record(s)\n");
                 for (int i = 0; i < records.size(); i++) {
                     byte[] record = records.get(i);
                     b.append("  record ").append(i + 1).append(" (")
                             .append(record.length).append(" B) tags: ")
                             .append(outerTags(record)).append('\n');
-                    indent(b, Lds2Record.parse(Lds2Record.Kind.forLabel(group.getKey()), record).toText(), "    ");
+                    indent(b, Lds2Record.parse(group.getKey().kind, record).toText(), "    ");
                     if (results != null && i < results.size()) {
                         b.append("    ").append(verificationText(results.get(i))).append('\n');
                     }
@@ -192,8 +193,7 @@ public final class PassportReport {
 
     private static String verificationText(Lds2VerificationView result) {
         Lds2VerificationView.CertificateView check = result.certificate;
-        boolean certificate = result.label != null
-                && Lds2Record.Kind.forLabel(result.label) == Lds2Record.Kind.CERTIFICATE;
+        boolean certificate = result.file == Lds2File.CERTIFICATES;
         StringBuilder b = new StringBuilder("verification      : ");
         b.append(result.valid() ? "valid" : "INVALID");
         b.append(" (").append(certificate ? "certificate" : "signature");
@@ -257,12 +257,12 @@ public final class PassportReport {
      * {@code securityInfos} plus a {@code recordFiles} object whose values are
      * arrays of {@code {length, tags, hex, parsed}}.
      */
-    public static String lds2Json(CardAccess access, Map<String, List<byte[]>> groups) {
+    public static String lds2Json(CardAccess access, Map<Lds2File, List<byte[]>> groups) {
         return lds2Json(access, groups, null);
     }
 
-    public static String lds2Json(CardAccess access, Map<String, List<byte[]>> groups,
-                                  Map<String, List<Lds2VerificationView>> verification) {
+    public static String lds2Json(CardAccess access, Map<Lds2File, List<byte[]>> groups,
+                                  Map<Lds2File, List<Lds2VerificationView>> verification) {
         Json.Obj out = new Json.Obj();
         if (access != null) {
             Json.Arr infos = new Json.Arr();
@@ -276,7 +276,7 @@ public final class PassportReport {
         }
         if (groups != null) {
             Json.Obj files = new Json.Obj();
-            for (Map.Entry<String, List<byte[]>> group : groups.entrySet()) {
+            for (Map.Entry<Lds2File, List<byte[]>> group : groups.entrySet()) {
                 List<Lds2VerificationView> results =
                         verification == null ? null : verification.get(group.getKey());
                 Json.Arr recordArr = new Json.Arr();
@@ -286,32 +286,32 @@ public final class PassportReport {
                     recordArr.raw(recordJson(group.getKey(), group.getValue().get(i), result)
                             .build());
                 }
-                files.raw(group.getKey(), recordArr.build());
+                files.raw(group.getKey().label, recordArr.build());
             }
             out.raw("recordFiles", files.build());
         }
         return out.build();
     }
 
-    private static Json.Obj recordJson(String label, byte[] record) {
-        return recordJson(label, record, null);
+    private static Json.Obj recordJson(Lds2File file, byte[] record) {
+        return recordJson(file, record, null);
     }
 
-    private static Json.Obj recordJson(String label, byte[] record,
+    private static Json.Obj recordJson(Lds2File file, byte[] record,
                                        Lds2VerificationView verification) {
+        Lds2Record.Kind kind = file == null ? Lds2Record.Kind.UNKNOWN : file.kind;
         Json.Obj out = new Json.Obj()
                 .put("length", record.length)
                 .put("tags", outerTags(record))
                 .put("hex", Hex.format(record))
-                .raw("parsed", Lds2Record.parse(Lds2Record.Kind.forLabel(label), record).toJson());
+                .raw("parsed", Lds2Record.parse(kind, record).toJson());
         if (verification != null) {
             Lds2VerificationView.CertificateView check = verification.certificate;
             Json.Arr problems = new Json.Arr();
             for (String problem : verification.problems) {
                 problems.add(problem);
             }
-            boolean certificate = label != null
-                    && Lds2Record.Kind.forLabel(label) == Lds2Record.Kind.CERTIFICATE;
+            boolean certificate = file == Lds2File.CERTIFICATES;
             Json.Obj verificationJson = new Json.Obj()
                     .put("valid", verification.valid())
                     .put("profileValid", check != null && check.profileValid)

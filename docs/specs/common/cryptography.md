@@ -114,7 +114,7 @@ ISO/IEC 9797-1 Algorithm 5（CMAC），CV '6' 的 AC、ARPC Method 2 与 SM MAC 
 
 **一次性 `mac`/`macAligned`（卡上唯一使用的形式）走平台 `Cipher.ALG_AES_BLOCK_128_CBC_NOPAD`
 批量链式**：消息按 256 B（`STAGING`）分块 CBC 加密，只保留每块的最后一个密文块作为 CMAC 链值，
-末块再做一次 ECB。这样 352 B 的 eMRTD SM 消息只需 2 次 CBC + 1 次 ECB，而不是每 16 B 一次 ECB——
+末块再做一次 ECB。这样 512 B 的 eMRTD SM 消息只需 2 次 CBC + 1 次 ECB，而不是每 16 B 一次 ECB——
 后者正是 CV '6' 在 J3R180 上比 3DES 慢约 10 倍的原因（平台无 AES-CMAC `Signature`，CMAC 只能手工
 构造）。CBC 输出暂存 `cbcOut`（256 B）在构造期经 `TransientBuffers.makeByteArray` 分配，命令路径
 不再分配（jcsl 的 AES `doFinal` 不接受输入输出别名）。流式 `start/update/doFinal`（仅单测使用）

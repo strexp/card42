@@ -1,5 +1,7 @@
 package card42.host.emrtd.lds.common;
 
+import java.util.List;
+
 /**
  * One data-quality observation produced while parsing a data group
  * (ICAO Doc 9303-10 §4.7).
@@ -83,6 +85,16 @@ public final class LdsIssue {
     /** An informational observation. */
     public static LdsIssue info(Code code, int dg, int offset, String message) {
         return new LdsIssue(Severity.INFO, code, dg, offset, message);
+    }
+
+    /** True when the list contains a WARN or ERROR observation. */
+    public static boolean hasProblems(List<LdsIssue> issues) {
+        for (LdsIssue issue : issues) {
+            if (issue.severity != Severity.INFO) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
