@@ -144,7 +144,7 @@ Card capture 是 byte 3 b6，本内核不执行，故 `C8` 该位为 0），终�
   错误 PIN（CVM Results `01 00 01` / TVR）后正确 PIN 恢复；AC 密文用 ICC 主密钥独立重算。
   用例以一次 CSU 复位交易开始/结束，避免影响后续 suite 的脱机累加器。
 - `test/emv/integration/card/EmvFlowTest`：末尾增加一段 `ContactKernel` 复跑，与手写流程互为对照。
-- 真卡 J3R180 接触冒烟：PSE 选择（目录 rec2 `6A83` 终止）、接触 AIP `0x5800`、
+- 真卡 J3R180 接触冒烟（SDA-only 兼容脚本）：PSE 选择（目录 rec2 `6A83` 终止）、接触 AIP `0x5800`、
   SDA、明文脱机 PIN（`VERIFY P2=80`，CVM Results `01 00 02`、TSI `F800`）与在线 ARQC→TC
   均走通。
 

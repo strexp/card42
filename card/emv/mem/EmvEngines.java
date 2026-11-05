@@ -101,13 +101,11 @@ final class EmvEngines {
     static SignatureMessageRecovery iso9796() {
         if (!iso9796Tried) {
             iso9796Tried = true;
-            if (TargetConfig.DDA_ISO9796_MR_NATIVE) {
-                try {
-                    iso9796 = (SignatureMessageRecovery) Signature.getInstance(
-                            Signature.ALG_RSA_SHA_ISO9796_MR, false);
-                } catch (Exception e) {
-                    iso9796 = null;
-                }
+            try {
+                iso9796 = (SignatureMessageRecovery) Signature.getInstance(
+                        Signature.ALG_RSA_SHA_ISO9796_MR, false);
+            } catch (Exception e) {
+                iso9796 = null;
             }
         }
         return iso9796;

@@ -138,7 +138,7 @@ public class TerminalCliTest {
         // The highest-priority ODA method the card and terminal both support is
         // selected (EMV v4.4 Book 3 §10.3), so a missing CA key fails SDA, DDA
         // or CDA depending on the personalized AIP (CDA on the simulator,
-        // SDA on an SDA-only card such as the J3R180).
+        // SDA on a card personalized without DDA/CDA).
         Checks.check("ODA disabled report shows the selected ODA failed",
                 r.out.contains("SDA failed") || r.out.contains("DDA failed")
                         || r.out.contains("CDA failed"));

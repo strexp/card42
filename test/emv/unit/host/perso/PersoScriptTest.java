@@ -144,38 +144,13 @@ final class PersoScriptTest {
                 && sdaEntry.dgis.get(0x8102) != null,
                 "@sda emits the CPS DDA/PIN key parts");
 
-        // --- @sda token selection (records / dda / pin) ---------------------
-        File sdaPin = writeTemp("@instance 43415244420101\n"
-                + "@record sfi=1 rec=1\n"
-                + "70 0D 5A 05 12 34 56 78 90 5F24 03 29 12 31\n"
-                + "@sda records pin\n");
-        PersoScript.Entry sdaPinEntry = PersoScript.parse(sdaPin.getPath(), TestKeys.sdaKeys())
-                .entries.get(0);
-        Asserts.check(sdaPinEntry.dgis.get(0x0102) != null
-                && sdaPinEntry.dgis.get(0x8104) != null
-                && sdaPinEntry.dgis.get(0x8102) != null,
-                "@sda records pin emits records and the PIN key");
-        Asserts.check(sdaPinEntry.dgis.get(0x8103) == null
-                && sdaPinEntry.dgis.get(0x8101) == null,
-                "@sda records pin omits the DDA key");
-
-        File sdaRecords = writeTemp("@instance 43415244420101\n"
-                + "@record sfi=1 rec=1\n"
-                + "70 0D 5A 05 12 34 56 78 90 5F24 03 29 12 31\n"
-                + "@sda records\n");
-        PersoScript.Entry sdaRecordsEntry = PersoScript.parse(sdaRecords.getPath(),
-                TestKeys.sdaKeys()).entries.get(0);
-        Asserts.check(sdaRecordsEntry.dgis.get(0x0102) != null
-                && sdaRecordsEntry.dgis.get(0x8101) == null
-                && sdaRecordsEntry.dgis.get(0x8102) == null,
-                "@sda records emits only the records");
-
+        // --- @sda options are rejected -------------------------------------
         final File sdaBogus = writeTemp("@instance 43415244420101\n"
                 + "@record sfi=1 rec=1\n"
                 + "70 0D 5A 05 12 34 56 78 90 5F24 03 29 12 31\n"
-                + "@sda bogus\n");
+                + "@sda records\n");
         Asserts.throwsIo(() -> PersoScript.parse(sdaBogus.getPath(), TestKeys.sdaKeys()),
-                "unknown @sda option is rejected");
+                "@sda rejects options");
 
         // --- @key derive (EMV v4.4 Book 2 Annex A1.4) -----------------------
         // EMV CPS v2.0 §3.2: DES and AES keys must not share one data grouping,

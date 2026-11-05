@@ -339,7 +339,7 @@ public class EmvFlowTest {
         // PPSE selectable on the contact interface), so its AIP is not the
         // contact instance's.  Comparing with the direct GPO keeps the check
         // portable across the personalized ODA profile (0x7900 on the simulator,
-        // 0x5800 on an SDA-only card such as the J3R180).
+        // 0x5800 on a card personalized without DDA/CDA).
         ResponseAPDU sel = terminal.select("43415244420101");
         ResponseAPDU gpo = terminal.gpo(new byte[TerminalDol.dolDataLength(
                 Tags.find(sel.getData(), 0x9F38))]);
@@ -706,8 +706,8 @@ public class EmvFlowTest {
                 !contactB3);
 
         // The generic test instance 06 advertises EXTERNAL AUTHENTICATE (AIP
-        // 0x5C).  A card personalized without the test set (for example an
-        // SDA-only J3R180) still has the instance created but with the default
+        // 0x5C).  A card personalized without the test set (for example a
+        // card personalized without the test set) still has the instance created but with the default
         // role AIP (0x7900/0x6900): report a skip instead of failing on the
         // fixture.
         ResponseAPDU g = terminal.select("43415244420106");

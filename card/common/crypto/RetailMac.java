@@ -63,10 +63,6 @@ public class RetailMac implements MacAlgorithm {
     /** Bytes currently buffered by the streaming CBC part (0..7). */
     private short pending;
 
-    public RetailMac() {
-        this(false);
-    }
-
     /**
      * Builds a MAC engine for a target profile.  {@code alg3Allowed} is a
      * compile-time capability flag: a target that implements the native

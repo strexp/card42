@@ -223,16 +223,12 @@ AC 输入、GENERATE AC 响应与交易日志的 `9F10` 同源。
 
 UTF-8 扁平脚本：`#` 注释、空行忽略、指令行以 `@` 开头、数据行 `<TAG> <VALUE>`。
 
-四个示例脚本，共用 `perso/emv/sample.perso.sda.keys`：
+两个示例脚本，共用 `perso/emv/sample.perso.sda.keys`：
 
-- `perso/emv/sample.perso`：仅生产实例，含 DDA/CDA；`CARD_TARGET=j3r180` 的真卡默认
-  `CARD_EMV_PERSO_SCRIPT`。
+- `perso/emv/sample.perso`：仅生产实例，含 DDA/CDA（`CARD_EMV_PERSO_SCRIPT` 默认）。
 - `perso/emv/sample-test.perso`：生产 + 测试实例 `04/06/08`（`SIM_EMV_PERSO_SCRIPT` 默认）。
-- `perso/emv/sample-j3r180.perso`：SDA-only 兼容集，`@sda records pin`、AIP 去 DDA/CDA
-  （接触 `0x5800`、非接触 `0x4800`）；J3R180 现可直接用 `sample.perso` 携带 DDA/CDA，
-  该脚本仅用于刻意不启用 DDA/CDA 的部署。
-- `perso/emv/sample-j3r180-test.perso`：J3R180 安全测试集（生产 01/02/PSE/PPSE + `04` +
-  `06` `@sda records pin` + `08`），用于真卡 `BoundaryTest`/`VelocityTest`/`AesFlowTest`。
+J3R180 直接使用 `sample.perso` / `sample-test.perso`（均含 DDA/CDA）；不再维护
+J3R180 专用脚本。
 
 ```
 @instance <AID-hex>         开始该实例的一段；段末置最后一块 P1.b8=1
@@ -241,8 +237,8 @@ UTF-8 扁平脚本：`#` 注释、空行忽略、指令行以 `@` 开头、数�
 @key <slot> derive <imk> <pan> <psn> [3des|aes]
                             由 IMK 派生后拼入 DGI 8000（EMV v4.4 Book 2 Annex A1.4）
 @key kcv <hex>              DGI 9000（接受但忽略）
-@sda [records|dda|pin]      生成记录 2-5 与/或 ICC DDA/CDA、PIN 密钥对
-                            （8103/8101、8104/8102）；无参数=全部，否则只发命名部分
+@sda                        生成记录 2-5 与 ICC DDA/CDA、PIN 密钥对
+                            （8103/8101、8104/8102）
 @dgi <hex>                  后续原始行构成该 DGI（如 9102/9104/3001/E002）
 @record sfi=n rec=n         下一条 70 行归属记录 (SFI<<8 | record)（CPS §3.2）
 @no-complete                本段不置末块 P1.b8（仅测试）
@@ -260,14 +256,10 @@ UTF-8 扁平脚本：`#` 注释、空行忽略、指令行以 `@` 开头、数�
 - `@sda` 要求其前有 `@record sfi=1 rec=1`，且解析时须提供 SDA 密钥档案（CLI
   `perso export -keys=<path>`，由 `SdaKeyProfile` 加载；示例 `perso/emv/sample.perso.sda.keys`，
   真实部署自备档案，host 不内置密钥）；由该记录 1 的值生成 SSAD/证书。
-- `@sda` 的 token 可选 `records`/`dda`/`pin`：只发命名的部分（无 token = 全部）。不含
-  `dda` 的写法（如 `@sda records pin`）现在只用于**刻意不启用 DDA/CDA 的部署**或旧卡兼容；
-  J3R180 已支持原生 `ALG_RSA_SHA_ISO9796_MR`（2026-11-05 探针 + 真卡 `EmvFlowTest`），
-  `CARD_TARGET=j3r180` 的默认 `CARD_EMV_PERSO_SCRIPT` 就是含 DDA/CDA 的 `sample.perso`。
-  早期 `6A80` 的根因是 GP `processData` 事务内分配 `Signature`（详见
-  [`../common/cryptography.md`](../common/cryptography.md) §1），不是算法缺失。SDA-only 示例
-  `perso/emv/sample-j3r180.perso` 的 CVM List 仍为明文 `01 00`，真卡实测接触交易走 `P2=80`
-  （CVM Results `01 00 02`）；加密 `P2=88` 需 CVM code `04` 的实例。
+- `@sda` 不接受参数，总是生成记录 2-5、ICC DDA/CDA 密钥对（`8103`/`8101`）和 ICC PIN
+  密钥对（`8104`/`8102`）。J3R180 已支持原生 `ALG_RSA_SHA_ISO9796_MR`（2026-11-05 探针 +
+  真卡 `EmvFlowTest`）；早期 `6A80` 的根因是 GP `processData` 事务内分配 `Signature`
+  （详见 [`../common/cryptography.md`](../common/cryptography.md) §1），不是算法缺失。
 - 实例 01/02 的 DGI `3001` 与记录 1 均带 IAC-Denial/Online/Default（`9F0E`/`9F0F`/`9F0D`）。
   IAC 写入记录 1 是因为终端从 ICC 记录读取 IAC（`TagPolicy.findIcc`），卡自身副本放 `3001`。
   IAC-Online/Default 取 `40 00 00 80 00`：SDA 失败与 floor limit 时联机，但不对信息性的

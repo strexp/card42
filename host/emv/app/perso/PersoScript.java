@@ -32,9 +32,8 @@ import card42.host.common.util.Hex;
  *   @key kcv &lt;hex&gt;               DGI 9000 (parsed but ignored)
  *   @dgi &lt;hex&gt;                  the following raw lines form this DGI
  *   @record sfi=n rec=n         the following raw line is DGI (SFI&lt;&lt;8 | record)
- *   @sda [records|dda|pin]      records 2-5 and/or the ICC DDA/CDA and PIN key
- *                               pairs; with no token all three are emitted,
- *                               otherwise only the named parts
+ *   @sda                        records 2-5 and the ICC DDA/CDA and PIN key
+ *                               pairs (all parts)
  *   @no-complete                do not set P1.b8 on the last block
  *   &lt;tag&gt; &lt;value&gt; ...            internal tags, grouped into DGI 3001
  * </pre>
@@ -138,11 +137,11 @@ public final class PersoScript {
                     } else if (directive.equals("@sda")) {
                         // Generate the certificate chain/SSAD and the ICC key
                         // pairs from the record 1 value (EMV v4.4 Book 2
-                        // §5–§7.2, EMV CPS v2.0 Annex A).  The optional tokens
-                        // `records`, `dda` and `pin` select which parts are
-                        // emitted; with no token all three are.  A card without
-                        // ALG_RSA_SHA_ISO9796_MR can use `@sda records pin`
-                        // (SDA + enciphered PIN, no DDA/CDA).
+                        // §5–§7.2, EMV CPS v2.0 Annex A).  All parts are always
+                        // emitted: SDA/CDA and the enciphered-offline-PIN key.
+                        if (parts.length != 1) {
+                            throw new IOException("@sda takes no options");
+                        }
                         if (sdaKeys == null) {
                             throw new IOException("@sda requires an SDA key profile");
                         }
@@ -151,45 +150,15 @@ public final class PersoScript {
                             throw new IOException(
                                     "@sda requires a @record sfi=1 rec=1 before it");
                         }
-                        boolean records = true;
-                        boolean dda = true;
-                        boolean pin = true;
-                        if (parts.length >= 2) {
-                            records = false;
-                            dda = false;
-                            pin = false;
-                            for (int i = 1; i < parts.length; i++) {
-                                switch (parts[i].toLowerCase()) {
-                                case "records":
-                                    records = true;
-                                    break;
-                                case "dda":
-                                    dda = true;
-                                    break;
-                                case "pin":
-                                    pin = true;
-                                    break;
-                                default:
-                                    throw new IOException(
-                                            "Unknown @sda option: " + parts[i]);
-                                }
-                            }
-                        }
                         Sda.Result result = Sda.personalize(record1, sdaKeys);
-                        if (records) {
-                            current.append(0x0102, result.record2);
-                            current.append(0x0103, result.record3);
-                            current.append(0x0104, result.record4);
-                            current.append(0x0105, result.record5);
-                        }
-                        if (dda) {
-                            current.append(0x8103, result.ddaModulus);
-                            current.append(0x8101, result.ddaExponent);
-                        }
-                        if (pin) {
-                            current.append(0x8104, result.pinModulus);
-                            current.append(0x8102, result.pinExponent);
-                        }
+                        current.append(0x0102, result.record2);
+                        current.append(0x0103, result.record3);
+                        current.append(0x0104, result.record4);
+                        current.append(0x0105, result.record5);
+                        current.append(0x8103, result.ddaModulus);
+                        current.append(0x8101, result.ddaExponent);
+                        current.append(0x8104, result.pinModulus);
+                        current.append(0x8102, result.pinExponent);
                     } else if (directive.equals("@no-complete")) {
                         current.complete = false;
                     } else {

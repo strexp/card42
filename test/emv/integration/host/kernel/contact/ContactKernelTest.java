@@ -178,7 +178,7 @@ public class ContactKernelTest {
 
         Checks.check("kernel selects the contact AID", CONTACT_AID.equals(r.aidHex()));
         // The contact RSA profile advertises SDA and CVM (AIP 0x7900 on the
-        // simulator; 0x5800 on an SDA-only card such as the J3R180).
+        // simulator; 0x5800 on a card personalized without DDA/CDA).
         Checks.check("AIP is the contact RSA profile (SDA + CVM)",
                 (r.aip() & 0x4000) != 0 && (r.aip() & 0x1000) != 0);
         if (r.cdaSelected()) {

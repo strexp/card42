@@ -326,7 +326,7 @@ GENERATE AC → 在线 → 第二 AC。C-8 仅作概念参照。
   的 FCI/记录 1 承载与缺省省略；DOL §5.4 constructed tag → `6A80`。
 - 真卡 J3R180 冒烟：依赖 [toolchain.md](../common/toolchain.md) §5 的真卡 SCP02 个性化。J3R180 已接入并走通安装、个性化与非接触
   端到端交易（AIP `0x4800`、SDA、ARQC→TC；见 [toolchain.md](../common/toolchain.md) §5）。注意 `ContactlessTest` 断言
-  AIP `0x6900` 与 DDA/CDA，对 SDA-only 的 J3R180 **不可移植**，真卡冒烟改由
+  AIP `0x6900` 与 DDA/CDA，对使用 SDA-only 脚本的卡 **不可移植**，真卡冒烟改由
   `terminal pay -iface=contactless` 手动执行。
 
 ## 8. Entry Point 状态机（Book A §5.8/§6、Book B §3.4/§3.5）

@@ -52,15 +52,11 @@ DEPLOY_ALL_CONF := $(DEPLOY_CONF) $(DEPLOY_EMV_TEST_CONF)
 # The production set is the real-card default; the simulator suites need the
 # test instances (04/06/08).  EMV_PERSO_KEYS (the demo SDA profile) is shared.
 # The "both" simulator matrix deploys only the production instances (deploy.conf
-# has no 04/06/08), so it uses the production script with DDA (the simulator
-# supports DDA; the real-card default sample-j3r180.perso is SDA-only).
+# has no 04/06/08), so it uses the production script with DDA.
 EMV_PERSO_KEYS           ?= perso/emv/sample.perso.sda.keys
 SIM_EMV_PERSO_SCRIPT     ?= perso/emv/sample-test.perso
 SIM_BOTH_EMV_PERSO_SCRIPT ?= perso/emv/sample.perso
-# A J3R180 target can carry DDA/CDA now that the crypto objects are created at
-# install; the historical SDA-only script remains available for deployments
-# that deliberately omit them (CARD_EMV_PERSO_SCRIPT=perso/emv/sample-j3r180.perso).
-CARD_EMV_PERSO_SCRIPT    ?= $(if $(filter j3r180,$(CARD_TARGET)),perso/emv/sample.perso,perso/emv/sample-j3r180.perso)
+CARD_EMV_PERSO_SCRIPT    ?= perso/emv/sample.perso
 EMRTD_PERSO_SCRIPT       ?= perso/emrtd/sample-sha256.perso
 
 # --- Host tooling -----------------------------------------------------------

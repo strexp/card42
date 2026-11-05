@@ -182,7 +182,7 @@
 
 > 以下项不违反规范，属项目范围内的质量缺口。真卡已接入，**7 实例上限是 jcsl 独有**，
 > 受此限制的项（D1/D3/D6）可改由真卡部署额外实例覆盖；真卡测试夹具
-> `perso/emv/sample-j3r180-test.perso`（`04/06/08`）已就绪，可跑
+> `perso/emv/sample-test.perso`（`04/06/08`）已就绪，可跑
 > `BoundaryTest`/`VelocityTest`/`AesFlowTest`，但 D1/D3/D6 的**专用变体**（变长 `91`、
 > 长 PDOL、AES SM）仍需新增实例/脚本。
 

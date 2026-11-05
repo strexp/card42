@@ -58,7 +58,7 @@ final class CardCryptoVectorTest {
         // --- RetailMac: ISO/IEC 9797-1 algorithm 3, padding method 2 --------
         byte[] alg3Key = Hex.parse("0123456789ABCDEFFEDCBA9876543210");
         byte[] alg3Msg = "7654321 Now is the time for ".getBytes();
-        RetailMac retailMac = new RetailMac();
+        RetailMac retailMac = new RetailMac(false);
         byte[] out = new byte[16];
         short n = retailMac.mac(alg3Key, (short) 0, (short) 16, alg3Msg, (short) 0,
                 (short) alg3Msg.length, out, (short) 0);
@@ -254,7 +254,7 @@ final class CardCryptoVectorTest {
         byte[] out = new byte[16];
         System.setProperty(Signature.SOFTWARE_DES_MAC_PROPERTY, "1");
         try {
-            RetailMac mac = new RetailMac();
+            RetailMac mac = new RetailMac(false);
             short n = mac.mac(key, (short) 0, (short) 16, msg, (short) 0,
                     (short) msg.length, out, (short) 0);
             Asserts.bytes(Hex.parse("863BE25DAF06098B"), Arrays.copyOf(out, n),
