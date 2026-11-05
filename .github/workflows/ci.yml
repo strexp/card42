@@ -4,8 +4,8 @@ name: ci
 # to the default branch and on pull requests, and upload them as three
 # artifacts (card / card-debug / host).  Tag builds are handled by release.yml.
 #
-# `make` builds both CAP variants flat into build/deliverables/: the release CAP
-# is the canonical name and the debug CAP carries a -debug suffix.
+# `make` builds both CAP variants flat into build/deliverables/: every CAP
+# carries the target suffix (-jcsl/-j3r180) and the debug CAP adds -debug.
 
 on:
   push:
@@ -34,11 +34,19 @@ jobs:
       - name: Provision Java Card tools and GlobalPlatform API
         run: bash .github/scripts/provision-tools.sh
 
+      - name: Check target profiles
+        run: make targets-check
+
       - name: Build CAPs (release + debug) and host jars
         run: make
 
-      - name: Verify export files
-        run: make verify
+      - name: Build j3r180 CAPs
+        run: make CARD_TARGET=j3r180 card
+
+      - name: Verify export files (all targets)
+        run: |
+          make CARD_TARGET=jcsl verify
+          make CARD_TARGET=j3r180 verify
 
       - name: Unit tests (pure JVM, no simulator)
         run: make test-unit
@@ -48,12 +56,10 @@ jobs:
         with:
           name: card42-card
           path: |
-            build/deliverables/card42-common.cap
-            build/deliverables/card42-common.exp
-            build/deliverables/card42-emv.cap
-            build/deliverables/card42-emv.exp
-            build/deliverables/card42-emrtd.cap
-            build/deliverables/card42-emrtd.exp
+            build/deliverables/*-jcsl.cap
+            build/deliverables/*-jcsl.exp
+            build/deliverables/*-j3r180.cap
+            build/deliverables/*-j3r180.exp
           if-no-files-found: error
 
       - name: Upload debug card artifact (debug CAPs)

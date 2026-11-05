@@ -26,8 +26,9 @@
 >
 > - `Signature.ALG_RSA_SHA_ISO9796_MR` **可用**，返回对象实现 `SignatureMessageRecovery`；
 >   原生消息恢复签名与手工 ISO/IEC 9796-2（`Cipher.ALG_RSA_NOPAD`）结果一致。
-> - `Signature.ALG_DES_MAC8_ISO9797_1_M2_ALG3` **可用**；jcsl 不实现，故由
->   `CARD_TARGET` 的 `DES_MAC_ALG3_NATIVE` 选择原生或手工路径（§4）。
+> - `Signature.ALG_DES_MAC8_ISO9797_1_M2_ALG3` **可用**；jcsl 不实现，故由 target profile
+>   （`config/targets/<target>.mk`）的 `DES_MAC_ALG3_NATIVE` 选择原生或手工路径（§4）。该值
+>   为 `true` 表示已在该 target 上验证并启用。
 >
 > 早期 `sample.perso` 在 J3R180 上个性化回 `6A80` 的根因不是算法缺失，而是在 GP 安全域
 > `Personalization.processData` 事务内分配 `Signature`/`Cipher` 对象失败；现在
@@ -88,8 +89,8 @@ SK = AES(MK)[R]        R 为 16 B
 
 ISO/IEC 9797-1 Algorithm 3（ARPC Method 2、SM MAC）。`RetailMac` 有三条等价路径：
 
-- **原生 Alg3**（`CARD_TARGET=j3r180`，`TargetConfig.DES_MAC_ALG3_NATIVE=true`）：
-  `Signature.ALG_DES_MAC8_ISO9797_1_M2_ALG3` 一次完成填充、CBC-MAC 与终变换；签名结果先写入
+- **原生 Alg3**（`config/targets/j3r180.mk`，`TargetConfig.DES_MAC_ALG3_NATIVE=true`，表示已在
+  J3R180 上验证并启用）：`Signature.ALG_DES_MAC8_ISO9797_1_M2_ALG3` 一次完成填充、CBC-MAC 与终变换；签名结果先写入
   包内工作块再拷贝给调用方（J3R180 上直接把原生 MAC 写进 applet context 的
   `CLEAR_ON_DESELECT` 缓冲不可靠，实测会得到全 0）。
 - **原生 CBC-MAC**（jcsl/无 Alg3）：`ALG_DES_MAC8_ISO9797_M2`（M2 填充消息）与

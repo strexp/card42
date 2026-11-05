@@ -3,10 +3,6 @@
 # Included by the top-level Makefile after config/*.mk.  Everything here is
 # computed from the configurable variables; nothing in this file is a knob.
 
-empty :=
-space := $(empty) $(empty)
-comma := ,
-
 # --- Output layout ----------------------------------------------------------
 # Deliverables are flat in $(DELIVERABLES): the release CAP/jar is the
 # canonical name and the debug CAP carries a -debug suffix.  CAP_MODE

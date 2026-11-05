@@ -33,6 +33,7 @@ include $(CONFIG_DIR)/card.mk
 # --- Build rules (one file per category) ------------------------------------
 include mk/paths.mk
 include mk/cap.mk
+include mk/targets.mk
 include mk/host.mk
 include mk/sim.mk
 include mk/deploy.mk
@@ -61,6 +62,8 @@ help:
 	@echo '  make card-<mod>-perso     real card: store the personalization data'
 	@echo '  make CAP_MODE=release ... deploy/test the release CAPs (default: debug)'
 	@echo '  make CARD_TARGET=j3r180 ... build/deploy the NXP J3R180 profile (default: jcsl)'
+	@echo '  make targets              print the target capability matrix'
+	@echo '  make targets-check        validate every target profile'
 
 clean:
 	rm -rf $(BUILD_DIR)

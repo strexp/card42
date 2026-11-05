@@ -6,9 +6,9 @@ eMRTD 详见 [../emrtd/emrtd.md](../emrtd/emrtd.md)）。
 
 | 交付物 | 位置 | package | 产物 |
 |--------|------|---------|------|
-| 卡侧共享库（无 applet） | `card/common/` | `card42.common` | `card42common.cap` / `.exp` |
-| EMV 卡侧 applet | `card/emv/` | `card42.emv` | `card42-emv.cap` |
-| eMRTD 卡侧 applet | `card/emrtd/` | `card42.emrtd` | `card42-emrtd.cap` |
+| 卡侧共享库（无 applet） | `card/common/` | `card42.common` | `card42-common-<target>.cap` / `.exp` |
+| EMV 卡侧 applet | `card/emv/` | `card42.emv` | `card42-emv-<target>.cap` |
+| eMRTD 卡侧 applet | `card/emrtd/` | `card42.emrtd` | `card42-emrtd-<target>.cap` |
 | 主机共享库 | `host/common/` | `card42.host.common` | `card42-common.jar` |
 | EMV 主机库（栈 + 内核） | `host/emv/`（不含 `cli/`） | `card42.host.emv.<sub>` | `card42-emv.jar` |
 | eMRTD 主机库（栈） | `host/emrtd/`（不含 `cli/`） | `card42.host.emrtd.<sub>` | `card42-emrtd.jar` |

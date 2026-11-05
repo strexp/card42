@@ -6,9 +6,9 @@ libraries and their CLIs):
 
 | Deliverable | Location | Artifact |
 |-------------|----------|----------|
-| Shared Java Card library (no applet) | `card/common/` | `card42-common.cap` / `.exp` |
-| EMV Java Card applet | `card/emv/` | `card42-emv.cap` |
-| eMRTD (ICAO 9303) Java Card applet | `card/emrtd/` | `card42-emrtd.cap` |
+| Shared Java Card library (no applet) | `card/common/` | `card42-common-<target>.cap` / `.exp` |
+| EMV Java Card applet | `card/emv/` | `card42-emv-<target>.cap` |
+| eMRTD (ICAO 9303) Java Card applet | `card/emrtd/` | `card42-emrtd-<target>.cap` |
 | Host common library (transport/codec/crypto/util) | `host/common/` | `card42-common.jar` |
 | EMV host library (stack + kernels) | `host/emv/` (not `cli/`) | `card42-emv.jar` |
 | eMRTD host library (stack) | `host/emrtd/` (not `cli/`) | `card42-emrtd.jar` |
@@ -96,6 +96,8 @@ The full module, package and source layout is in
 ```
 make                 # debug + release CAPs and the five host jars
 make verify          # verify every generated export file
+make targets         # print the target capability matrix
+make targets-check   # validate every target profile
 make test-unit       # pure-JVM unit tests (no simulator required)
 make test-unit-emv   # common guards + EMV unit suites
 make test-unit-emrtd # common guards + eMRTD unit suites
@@ -110,13 +112,15 @@ make clean           # remove the build directory
 ```
 
 One `make` produces both CAP variants under `build/deliverables/`: the release
-CAPs (`card42-common.cap` / `card42-emv.cap` / `card42-emrtd.cap`, no converter
-`-debug`) and the debug CAPs (`*-debug.cap`).  `CARD_TARGET` (default `jcsl`)
-selects the compile-time card profile (`jcsl` or `j3r180`): non-default targets
-get a `-<target>` CAP suffix (`card42-emv-j3r180.cap`).  `CAP_MODE` (default `debug`)
-selects which variant the `sim-*`/`card-*`/`test-*` targets deploy and test; it
-never appears in a target name.  The install/perso/test targets share one shape
-for every module keyword `<mod>` = `emv` | `emrtd` | `both`:
+CAPs (no converter `-debug`) and the debug CAPs (`*-debug.cap`).  Every CAP
+carries the selected target's suffix (`jcsl` → `card42-emv-jcsl.cap`, `j3r180`
+→ `card42-emv-j3r180.cap`), so the simulator and real-card images can never be
+mixed up.  `CARD_TARGET` (default `jcsl`) selects the compile-time card profile;
+`make targets` prints the effective capability matrix and `make targets-check`
+validates every profile.  `CAP_MODE` (default `debug`) selects which variant the
+`sim-*`/`card-*`/`test-*` targets deploy and test; it never appears in a target
+name.  The install/perso/test targets share one shape for every module keyword
+`<mod>` = `emv` | `emrtd` | `both`:
 
 ```
 make sim-<mod>-install / sim-<mod>-perso     simulator: load + create / store data

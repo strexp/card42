@@ -17,21 +17,24 @@
 ```
 make                 # debug + release CAP 两套 + 五个主机 jar（一次产出）
 make card            # card-common + card-emv + card-emrtd（各 debug + release）
-make card-common     # 库 CAP（card42-common.cap + card42-common-debug.cap）
-make card-emv        # EMV CAP（card42-emv.cap + card42-emv-debug.cap）
-make card-emrtd      # eMRTD CAP（card42-emrtd.cap + card42-emrtd-debug.cap）
+make card-common     # 库 CAP（card42-common-jcsl.cap + card42-common-jcsl-debug.cap）
+make card-emv        # EMV CAP（card42-emv-jcsl.cap + card42-emv-jcsl-debug.cap）
+make card-emrtd      # eMRTD CAP（card42-emrtd-jcsl.cap + card42-emrtd-jcsl-debug.cap）
 make host            # host-common + host-emv + host-emrtd + host-emv-cli + host-emrtd-cli
 make verify          # 校验全部（release + debug）export 文件
 make TEST_CONTACTLESS=1   # 测试构建（EMV）
 make CARD_TARGET=j3r180   # 构建 J3R180 目标（默认 jcsl）
+make targets         # 打印 target 能力矩阵
+make targets-check   # 校验 config/targets/*.mk
 make clean           # 清理 build/
 ```
 
-**交付物布局**：一次 `make` 把两套 CAP 平铺在 `build/deliverables/`：release 用规范名
-（`card42-common.cap` / `card42-emv.cap` / `card42-emrtd.cap`，无 converter `-debug`），debug 加
-`-debug` 后缀（`*-debug.cap` / `*-debug.exp`）；两者复用同一批 `javac -g` 编译类，`.exp` 内容相同。
-`CARD_TARGET=j3r180` 时 CAP 名追加 `-j3r180`（如 `card42-emv-j3r180-debug.cap`），避免与默认
-`jcsl` 镜像混用；主机五个 jar 与目标无关，名字不变。中间转换产物在 `build/out/{debug,release}/`。
+**交付物布局**：一次 `make` 把当前 target 的两套 CAP 平铺在 `build/deliverables/`。每个 CAP 都带
+target 后缀（`jcsl` → `-jcsl`，`j3r180` → `-j3r180`），例如 `card42-common-jcsl.cap` /
+`card42-emv-jcsl.cap` / `card42-emrtd-jcsl.cap`；debug 再加 `-debug`
+（`*-jcsl-debug.cap` / `*-jcsl-debug.exp`）。两者复用同一批 `javac -g` 编译类，`.exp` 内容相同。
+主机五个 jar 与目标无关，名字不变。中间转换产物在 `build/out/{debug,release}/`。
+target 能力定义在 `config/targets/*.mk`，`make targets` 打印矩阵，`make targets-check` 校验全部配置。
 **CAP_MODE**（`config/build.mk`，默认 `debug`）只决定 `sim-*` / `card-*` / `test-*` 部署与测试
 哪一套 CAP，不出现在任何 target 名里，例如 `make CAP_MODE=release test-emv-sim`。CI `ci.yml` 三件 artifact（`card42-card`=release、
 `card42-card-debug`、`card42-host`），`release.yml` 在 tag 上附到 draft release（生产下发 release，
@@ -41,7 +44,8 @@ make clean           # 清理 build/
 
 - **库 CAP `card42-common`**：编译 `card/common` 到 `build/card/common/bin`；converter 用
   `build/card42common.conf`（debug，含 `-debug`）与 `build/card42common-release.conf`（release，
-  **无 `-applet`**）生成 `card42-common.cap/.exp` 与 `card42-common-debug.cap/.exp`。
+  **无 `-applet`**）生成 `card42-common-<target>.cap/.exp` 与
+  `card42-common-<target>-debug.cap/.exp`。
 - **EMV CAP `card42-emv`**：编译 `card/emv`（classpath 追加 common bin，含生成的
   `BuildConfig`）到 `build/card/emv/bin`；converter 用 `build/card42-emv.conf` /
   `build/card42-emv-release.conf`（`-exportpath <GPAPI>/exports23:<common 导出根>`，两个 `-applet`）。
@@ -56,12 +60,15 @@ make clean           # 清理 build/
   `java -jar card42-emv-cli.jar … <command> <subcommand>`；库 jar 不含 CLI，第三方应用可直接
   依赖 `card42-common.jar` + `card42-emv.jar` / `card42-emrtd.jar`。
 
-`CARD_TARGET` 生成 `build/gen/card42/{emv,emrtd}/TargetConfig.java`
-（`DES_MAC_ALG3_NATIVE`）。`jcsl` 为 `false`（模拟器不实现该原生 MAC，走手工 Alg3）；
-`j3r180` 为 `true`（`RetailMac` 使用 `Signature.ALG_DES_MAC8_ISO9797_1_M2_ALG3`，失败仍
-回退手工路径）。DDA/CDA 的 ISO 9796-2 签名在安装期创建，J3R180 已由探针确认原生可用。
+`config/targets/<target>.mk` 是 target 定义的唯一来源，只包含 CAP 后缀与“已验证并启用”的平台
+能力。`CARD_TARGET` 选择其中一个文件，`mk/cap.mk` 据此生成
+`build/gen/card42/{emv,emrtd}/TargetConfig.java`；`card42.common` 仍保持 target 无关。
+能力值为 `true` 表示该 target 已实测且本次构建启用，`false` 表示未验证/未启用，必须走可移植
+回退路径。当前 `DES_MAC_ALG3_NATIVE`：`jcsl=false`（模拟器不实现该原生 MAC，走手工 Alg3）；
+`j3r180=true`（`RetailMac` 使用 `Signature.ALG_DES_MAC8_ISO9797_1_M2_ALG3`，失败仍回退手工路径）。
+DDA/CDA 的 ISO 9796-2 签名在安装期创建，J3R180 已由探针确认原生可用。
 
-`make verify` 对三个 `.exp` 跑 `verifyexp.sh`；`carddump` 业务 `Import.cap` 可见
+`make verify` 对当前 target 的 release + debug 共六个 `.exp` 跑 `verifyexp.sh`；`carddump` 业务 `Import.cap` 可见
 `card42.common` 的 package AID（`43 41 52 44 42 00`）。
 
 部署计划（见 §4/§5）：`deploy.conf`（both）、`deploy-emv.conf`（EMV 生产）、
@@ -78,16 +85,16 @@ make clean           # 清理 build/
 |------|------|
 | `config/build.mk` | 输出目录、三个源码目录（`CARD_COMMON_DIR`/`CARD_EMV_DIR`/`CARD_EMRTD_DIR`）、`TEST_CONTACTLESS`、`CAP_MODE` |
 | `config/toolchain.mk` | `JAVA_HOME`、`JAVA`、`JAVAC`、`JAR`、`JAVAC_RELEASE` |
-| `config/target.mk` | `JC_TARGET`/`JC_API_VERSION` 与 `CARD_TARGET`（`jcsl`/`j3r180`）及派生能力 |
+| `config/target.mk` | `JC_TARGET`/`JC_API_VERSION`、`CARD_TARGET` 选择与能力校验 |
+| `config/targets/*.mk` | 每个 target 一个文件：CAP 后缀与已验证/启用的能力 |
 | `config/externals.mk` | Java Card SDK、GlobalPlatform API、GPPro jar |
-| `config/target.mk` | `JC_TARGET`、`JC_API_VERSION` |
 | `config/ids.mk` | 统一 RID、三个 package/applet 名与 AID、common/emv 版本（eMRTD 无版本变量） |
 | `config/simulator.mk` | 模拟器端口、SCP03 keyset、PIN、部署计划、`GP_SIM` |
 | `config/card.mk` | 真卡 GPPro 参数（`GP_ARGS`、`GP_PERSONALIZE`、`CARD_NEW_*`）+ eMRTD LDS1 安装（`EMRTD_LDS1_AID`/`EMRTD_LDS1_PRIVS`） |
 
 构建规则在 `mk/*.mk`，每类一个文件：`paths`（派生路径/源码清单）、`cap`（三个 CAP，debug+release）、
-`host`（五个 jar）、`sim`（模拟器生命周期）、`deploy`（模拟器/真卡安装与个性化）、`test`（集成矩阵）、
-`unit`（纯 JVM 单测）。顶层 `Makefile` 只做配置 include、聚合 `all`/`clean`/`help`。
+`targets`（target 矩阵与校验）、`host`（五个 jar）、`sim`（模拟器生命周期）、`deploy`（模拟器/真卡安装与个性化）、
+`test`（集成矩阵）、`unit`（纯 JVM 单测）。顶层 `Makefile` 只做配置 include、聚合 `all`/`clean`/`help`。
 
 覆盖优先级（递增）：分类默认值 < `config/local.mk`（复制 `config/local.mk.example`，
 gitignore，用于私密密钥）< 环境变量 < 命令行，如 `make JAVA_HOME=/path/to/jdk`。
@@ -108,7 +115,7 @@ gitignore，用于私密密钥）< 环境变量 < 命令行，如 `make JAVA_HOM
 | `EMRTD_PACKAGE_NAME` / `EMRTD_PACKAGE_AID` | `card42.emrtd` / `…:02` | eMRTD package |
 | `EMRTD_CLASS` / `EMRTD_AID` | `card42.emrtd.EmrtdApplet` / `…:02:01` | eMRTD applet |
 | `TEST_CONTACTLESS` | `0` | `1`=允许非接触实例在接触接口被选中 |
-| `CARD_TARGET` | `jcsl` | 目标卡：`jcsl`（模拟器，默认）或 `j3r180`；决定编译期算法能力与 CAP 名后缀 |
+| `CARD_TARGET` | `jcsl` | 目标 profile：选择 `config/targets/<target>.mk`；决定已验证/启用的能力与 CAP 名后缀（`-jcsl`/`-j3r180`） |
 | `CAP_MODE` | `debug` | 部署/测试消费的 CAP 变体（`debug`/`release`）；`make` 始终产出两套 |
 | `DEPLOY_CONF` | `deploy/deploy-emv.conf` | EMV 生产实例 |
 | `DEPLOY_EMV_TEST_CONF` | `deploy/deploy-emv-test.conf` | EMV 测试实例 |
@@ -130,9 +137,10 @@ gitignore，用于私密密钥）< 环境变量 < 命令行，如 `make JAVA_HOM
 ## 4. 模拟器
 
 模块关键字 `<mod>` = `emv` | `emrtd` | `both`（`both` 即公共矩阵）；部署/个性化/测试目标对三个关键字
-同形。`CAP_MODE`（默认 `debug`）决定部署/测试 `-debug` 还是 release CAP；`CARD_TARGET` 决定
-编译期目标能力与 CAP 名。模拟器矩阵使用默认 `CARD_TARGET=jcsl`；真卡矩阵用
-`CARD_TARGET=j3r180` 构建并部署对应 CAP。
+同形。`CAP_MODE`（默认 `debug`）决定部署/测试 `-debug` 还是 release CAP；`CARD_TARGET` 选择
+`config/targets/<target>.mk`，决定已验证/启用的能力与 CAP 名后缀。模拟器矩阵使用默认
+`CARD_TARGET=jcsl`（产物 `*-jcsl.cap`）；真卡矩阵用 `CARD_TARGET=j3r180` 构建并部署
+`*-j3r180.cap`。
 
 ```
 make test-emv-sim / test-emrtd-sim            # 各模块：部署 + 个性化 + 全部 suite
