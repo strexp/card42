@@ -38,6 +38,16 @@ public class DdaCrypto {
     public DdaCrypto() {
         EmvScratch.init();
         m1Length = EmvScratch.m1Length;
+        // Create the message-recovery signer at install time, never inside the
+        // Security Domain's personalization transaction: on a J3R180 allocating
+        // a Signature object while processData holds the transaction fails, even
+        // though the algorithm itself is supported (confirmed with a probe).
+        try {
+            iso9796 = (SignatureMessageRecovery) Signature.getInstance(
+                    Signature.ALG_RSA_SHA_ISO9796_MR, false);
+        } catch (Exception e) {
+            iso9796 = null;
+        }
     }
 
     /** True once a usable private key and signer have been injected. */
@@ -62,16 +72,12 @@ public class DdaCrypto {
      * DGIs.  Called inside the personalization transaction.
      */
     public void setPrivateKey(byte[] buf, short off, short len) {
-        boolean hadKey = ddaKey != null || iso9796 != null;
+        boolean hadKey = ddaKey != null;
         try {
             PrivateKey key = RsaKey.parse(buf, off, len);
-            SignatureMessageRecovery signer = (SignatureMessageRecovery)
-                    Signature.getInstance(Signature.ALG_RSA_SHA_ISO9796_MR, false);
             ddaKey = key;
-            iso9796 = signer;
         } catch (ISOException e) {
             ddaKey = null;
-            iso9796 = null;
             if (hadKey) {
                 JCSystem.requestObjectDeletion();
             }
@@ -79,7 +85,6 @@ public class DdaCrypto {
         } catch (Exception e) {
             // Unsupported key size or ISO 9796-2 message recovery not available.
             ddaKey = null;
-            iso9796 = null;
             if (hadKey) {
                 JCSystem.requestObjectDeletion();
             }

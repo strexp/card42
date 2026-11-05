@@ -34,6 +34,13 @@ public class PinCrypto {
     private Cipher pinCipher;
 
     public PinCrypto() {
+        // Create the raw-RSA cipher at install time, never inside the Security
+        // Domain's personalization transaction (see DdaCrypto).
+        try {
+            pinCipher = Cipher.getInstance(Cipher.ALG_RSA_NOPAD, false);
+        } catch (Exception e) {
+            pinCipher = null;
+        }
     }
 
     /** True once a usable private key and cipher have been injected. */
@@ -60,13 +67,11 @@ public class PinCrypto {
     public void setPrivateKey(byte[] buf, short off, short len) {
         try {
             pinKey = RsaKey.parse(buf, off, len);
-            pinCipher = Cipher.getInstance(Cipher.ALG_RSA_NOPAD, false);
         } catch (ISOException e) {
             throw e;
         } catch (Exception e) {
             // Unsupported key size or RSA not available on this platform.
             pinKey = null;
-            pinCipher = null;
             ISOException.throwIt(SW_WRONG_DATA);
         }
     }
