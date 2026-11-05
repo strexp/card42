@@ -23,15 +23,17 @@ make card-emrtd      # eMRTD CAP（card42-emrtd.cap + card42-emrtd-debug.cap）
 make host            # host-common + host-emv + host-emrtd + host-emv-cli + host-emrtd-cli
 make verify          # 校验全部（release + debug）export 文件
 make TEST_CONTACTLESS=1   # 测试构建（EMV）
+make CARD_TARGET=j3r180   # 构建 J3R180 目标（默认 jcsl）
 make clean           # 清理 build/
 ```
 
 **交付物布局**：一次 `make` 把两套 CAP 平铺在 `build/deliverables/`：release 用规范名
 （`card42-common.cap` / `card42-emv.cap` / `card42-emrtd.cap`，无 converter `-debug`），debug 加
 `-debug` 后缀（`*-debug.cap` / `*-debug.exp`）；两者复用同一批 `javac -g` 编译类，`.exp` 内容相同。
-中间转换产物在 `build/out/{debug,release}/`。**CAP_MODE**（`config/build.mk`，默认 `debug`）只决定
-`sim-*` / `card-*` / `test-*` 部署与测试哪一套 CAP，不出现在任何 target 名里，例如
-`make CAP_MODE=release test-emv-sim`。CI `ci.yml` 三件 artifact（`card42-card`=release、
+`CARD_TARGET=j3r180` 时 CAP 名追加 `-j3r180`（如 `card42-emv-j3r180-debug.cap`），避免与默认
+`jcsl` 镜像混用；主机五个 jar 与目标无关，名字不变。中间转换产物在 `build/out/{debug,release}/`。
+**CAP_MODE**（`config/build.mk`，默认 `debug`）只决定 `sim-*` / `card-*` / `test-*` 部署与测试
+哪一套 CAP，不出现在任何 target 名里，例如 `make CAP_MODE=release test-emv-sim`。CI `ci.yml` 三件 artifact（`card42-card`=release、
 `card42-card-debug`、`card42-host`），`release.yml` 在 tag 上附到 draft release（生产下发 release，
 排查用 `-debug`）。
 
@@ -54,6 +56,12 @@ make clean           # 清理 build/
   `java -jar card42-emv-cli.jar … <command> <subcommand>`；库 jar 不含 CLI，第三方应用可直接
   依赖 `card42-common.jar` + `card42-emv.jar` / `card42-emrtd.jar`。
 
+`CARD_TARGET` 生成 `build/gen/card42/{emv,emrtd}/TargetConfig.java`（`TARGET`、
+`DES_MAC_ALG3_NATIVE`、`DDA_ISO9796_MR_NATIVE`）。`jcsl` 的 `DES_MAC_ALG3_NATIVE=false`
+（模拟器不实现该原生 MAC，走手工 Alg3）；`j3r180` 为 `true`（`RetailMac` 使用
+`Signature.ALG_DES_MAC8_ISO9797_1_M2_ALG3`，失败仍回退手工路径）。两个目标的
+`DDA_ISO9796_MR_NATIVE` 均为 `true`（J3R180 已由探针确认）。
+
 `make verify` 对三个 `.exp` 跑 `verifyexp.sh`；`carddump` 业务 `Import.cap` 可见
 `card42.common` 的 package AID（`43 41 52 44 42 00`）。
 
@@ -71,6 +79,7 @@ make clean           # 清理 build/
 |------|------|
 | `config/build.mk` | 输出目录、三个源码目录（`CARD_COMMON_DIR`/`CARD_EMV_DIR`/`CARD_EMRTD_DIR`）、`TEST_CONTACTLESS`、`CAP_MODE` |
 | `config/toolchain.mk` | `JAVA_HOME`、`JAVA`、`JAVAC`、`JAR`、`JAVAC_RELEASE` |
+| `config/target.mk` | `JC_TARGET`/`JC_API_VERSION` 与 `CARD_TARGET`（`jcsl`/`j3r180`）及派生能力 |
 | `config/externals.mk` | Java Card SDK、GlobalPlatform API、GPPro jar |
 | `config/target.mk` | `JC_TARGET`、`JC_API_VERSION` |
 | `config/ids.mk` | 统一 RID、三个 package/applet 名与 AID、common/emv 版本（eMRTD 无版本变量） |
@@ -100,6 +109,7 @@ gitignore，用于私密密钥）< 环境变量 < 命令行，如 `make JAVA_HOM
 | `EMRTD_PACKAGE_NAME` / `EMRTD_PACKAGE_AID` | `card42.emrtd` / `…:02` | eMRTD package |
 | `EMRTD_CLASS` / `EMRTD_AID` | `card42.emrtd.EmrtdApplet` / `…:02:01` | eMRTD applet |
 | `TEST_CONTACTLESS` | `0` | `1`=允许非接触实例在接触接口被选中 |
+| `CARD_TARGET` | `jcsl` | 目标卡：`jcsl`（模拟器，默认）或 `j3r180`；决定编译期算法能力与 CAP 名后缀 |
 | `CAP_MODE` | `debug` | 部署/测试消费的 CAP 变体（`debug`/`release`）；`make` 始终产出两套 |
 | `DEPLOY_CONF` | `deploy/deploy-emv.conf` | EMV 生产实例 |
 | `DEPLOY_EMV_TEST_CONF` | `deploy/deploy-emv-test.conf` | EMV 测试实例 |
@@ -108,7 +118,7 @@ gitignore，用于私密密钥）< 环境变量 < 命令行，如 `make JAVA_HOM
 | `EMV_PERSO_KEYS` | `perso/emv/sample.perso.sda.keys` | 示例 SDA 密钥档案（两脚本共用） |
 | `SIM_EMV_PERSO_SCRIPT` | `perso/emv/sample-test.perso` | EMV 模拟器个性化脚本（生产 + 测试实例） |
 | `SIM_BOTH_EMV_PERSO_SCRIPT` | `perso/emv/sample.perso` | both 模拟器 EMV 脚本（仅生产实例 + DDA） |
-| `CARD_EMV_PERSO_SCRIPT` | `perso/emv/sample-j3r180.perso` | 真卡个性化脚本（仅生产实例） |
+| `CARD_EMV_PERSO_SCRIPT` | `j3r180` → `perso/emv/sample.perso`；否则 `perso/emv/sample-j3r180.perso` | 真卡个性化脚本（仅生产实例） |
 | `BUILD_DIR` | `build` | 输出目录 |
 | `SIM_PORT` | `9025` | 模拟器端口 |
 | `SIM_KVN` / `SIM_ENC_KEY` / `SIM_MAC_KEY` / `SIM_DEK_KEY` | `01` / `1111…` / `2222…` / `3333…` | SCP03 keyset |
@@ -121,7 +131,9 @@ gitignore，用于私密密钥）< 环境变量 < 命令行，如 `make JAVA_HOM
 ## 4. 模拟器
 
 模块关键字 `<mod>` = `emv` | `emrtd` | `both`（`both` 即公共矩阵）；部署/个性化/测试目标对三个关键字
-同形。`CAP_MODE`（默认 `debug`）决定部署/测试 `-debug` 还是 release CAP。
+同形。`CAP_MODE`（默认 `debug`）决定部署/测试 `-debug` 还是 release CAP；`CARD_TARGET` 决定
+编译期目标能力与 CAP 名。模拟器矩阵使用默认 `CARD_TARGET=jcsl`；真卡矩阵用
+`CARD_TARGET=j3r180` 构建并部署对应 CAP。
 
 ```
 make test-emv-sim / test-emrtd-sim            # 各模块：部署 + 个性化 + 全部 suite
@@ -222,8 +234,9 @@ make card-both-perso / card-emv-perso / card-emrtd-perso   # 下发每实例 DGI
 > INSTALL 以 `6F00` 失败。真卡重装前先 `make card-uninstall`（用 `GP_ARGS` 的 SD 密钥删除
 > 实例与 emv/emrtd package），或换用新卡。
 
-个性化：`make card-emv-perso` 把 `$(CARD_EMV_PERSO_SCRIPT)`（默认 `perso/emv/sample-j3r180.perso`，仅生产
-实例）每实例的 DGI 序列（由 `PersoExporter` 输出为 hex，即 `PersoScript.sequence()`）交给 GPPro
+个性化：`make card-emv-perso` 把 `$(CARD_EMV_PERSO_SCRIPT)`（`CARD_TARGET=j3r180` 默认
+`perso/emv/sample.perso`，含 DDA/CDA；否则 `perso/emv/sample-j3r180.perso`，仅生产实例）
+每实例的 DGI 序列（由 `PersoExporter` 输出为 hex，即 `PersoScript.sequence()`）交给 GPPro
 `--personalize <AID> --store-data <DGI序列hex>`。`--store-data` 基值 `P1=0x01`
 （bit0=1）、末块 `|0x80`、`P2` 为块序号，按 SD block size 自动分块，与 applet 的
 `P1.b8` 完成信号一致；`--store-dgi-file` 的明文分支 `P1.bit0=0` 时 applet 返回 0 长度
@@ -239,33 +252,37 @@ DES3 keyset **version 0**；`config/local.mk` 里的非出厂 tk 直接建链，
 与生产实例 `...01` 的 AID 相同，classic `--create ...02` 会误报
 `WARNING: Applet 43415244420101 already present on card`，但实例照常创建，属良性；② 个性化
 脚本分生产集 `perso/emv/sample.perso`、含测试实例的 `perso/emv/sample-test.perso`
-（`SIM_EMV_PERSO_SCRIPT` 默认）与 J3R180 专用的 `sample-j3r180[-test].perso`；真卡
-`CARD_EMV_PERSO_SCRIPT` 默认 `perso/emv/sample-j3r180.perso`，只装生产实例
-（`DEPLOY_EMV_TEST_CONF=`）时 `make card-emv-perso` 与之一致；个性化测试实例用
+（`SIM_EMV_PERSO_SCRIPT` 默认）与 SDA-only 兼容集 `sample-j3r180[-test].perso`；真卡
+`CARD_TARGET=j3r180` 的 `CARD_EMV_PERSO_SCRIPT` 默认 `perso/emv/sample.perso`（含 DDA/CDA），
+只装生产实例（`DEPLOY_EMV_TEST_CONF=`）时 `make card-emv-perso` 与之一致；个性化测试实例用
 `make card-emv-perso CARD_EMV_PERSO_SCRIPT=perso/emv/sample-j3r180-test.perso`。
 
-**J3R180 无 DDA/CDA**：该卡不实现 `Signature.ALG_RSA_SHA_ISO9796_MR`（实测：标准 `@sda`
-的 DDA 私钥 DGI `8103`/`8101` 回 `6A80`，改用 CRT 容器仍 `6A80`；而 PIN 密钥 `8104`/`8102`
-成功）。所以含 DDA 密钥的 `perso/emv/sample.perso` 在这张卡上无法个性化。用
-`perso/emv/sample-j3r180.perso`（`@sda records pin`，AIP 去 DDA/CDA：接触 `0x5800`、非接触
-`0x4800`）可个性化 SDA + ICC PIN 密钥对（支持加密脱机 PIN `P2=88`；该脚本的 CVM List 仍为
-明文 `01 00`，故接触交易实际走 `P2=80`）：
+**J3R180 的 DDA/CDA**：早先 `sample.perso` 个性化回 `6A80` 并非卡不支持
+`Signature.ALG_RSA_SHA_ISO9796_MR`，而是在 GP 安全域 `Personalization.processData` 事务内
+`Signature.getInstance()` 分配对象失败（探针 2026-11-05 确认原生 MR 可用）。现由
+`DdaCrypto`/`PinCrypto` 在安装期创建 crypto 对象，J3R180 可直接用含 DDA/CDA 的
+`perso/emv/sample.perso`：
 
 ```
-make card-emv-perso CARD_EMV_PERSO_SCRIPT=perso/emv/sample-j3r180.perso
+make CARD_TARGET=j3r180 card-emv-install
+make CARD_TARGET=j3r180 card-emv-perso     # 默认 sample.perso（含 DDA/CDA）
 ```
 
-真卡端到端：非接触与接触交易均走通（SDA、在线 ARQC→TC）；接触明文 PIN
-CVM Results `01 00 02`。
+SDA-only 兼容路径仍保留：`perso/emv/sample-j3r180.perso`（`@sda records pin`，AIP 去
+DDA/CDA：接触 `0x5800`、非接触 `0x4800`，CVM List 明文 `01 00`），用于不需要 DDA/CDA 的部署：
+
+```
+make CARD_TARGET=j3r180 card-emv-perso CARD_EMV_PERSO_SCRIPT=perso/emv/sample-j3r180.perso
+```
 
 真卡**测试实例**（`04`/`06`/`08`）用 J3R180 安全测试集 `perso/emv/sample-j3r180-test.perso`
 （生产 01/02/PSE/PPSE + `04` + `06` `@sda records pin` + `08`）；部署全部 7 实例后可跑
 `BoundaryTest`/`VelocityTest`/`AesFlowTest`（`CARD_PORTABLE_SUITES` 的接触部分）：
 
 ```
-make card-emv-install
-make card-emv-perso CARD_EMV_PERSO_SCRIPT=perso/emv/sample-j3r180-test.perso
-make test-emv-card S=BoundaryTest CARD_HOST=pcsc:1
+make CARD_TARGET=j3r180 card-emv-install
+make CARD_TARGET=j3r180 card-emv-perso CARD_EMV_PERSO_SCRIPT=perso/emv/sample-j3r180-test.perso
+make CARD_TARGET=j3r180 test-emv-card S=BoundaryTest CARD_HOST=pcsc:1
 ```
 
 四个脚本（`sample.perso`/`sample-test.perso`/`sample-j3r180.perso`/`sample-j3r180-test.perso`）
@@ -396,11 +413,11 @@ make card-emv-install          # 真卡安装 EMV（含 04/06/08 测试实例）
 make card-emrtd-install        # 真卡安装 eMRTD（common+emrtd）
 make card-uninstall            # 真卡清卡（删除全部实例 + emv/emrtd package）
 make card-both-perso           # 真卡个性化 both（EMV 生产集 + eMRTD 样例）
-make card-emv-perso            # 真卡个性化 EMV（默认 perso/emv/sample-j3r180.perso）
+make CARD_TARGET=j3r180 card-emv-perso   # J3R180：默认 sample.perso（含 DDA/CDA）
 make card-emrtd-perso          # 真卡个性化 eMRTD（默认 perso/emrtd/sample-sha256.perso）
 make card-emv-perso CARD_EMV_PERSO_SCRIPT=perso/emv/sample-test.perso  # 真卡含测试实例
-make card-emv-perso CARD_EMV_PERSO_SCRIPT=perso/emv/sample-j3r180.perso       # J3R180 生产集（无 DDA）
-make card-emv-perso CARD_EMV_PERSO_SCRIPT=perso/emv/sample-j3r180-test.perso  # J3R180 测试集（04/06/08）
+make CARD_TARGET=j3r180 card-emv-perso CARD_EMV_PERSO_SCRIPT=perso/emv/sample-j3r180.perso  # SDA-only（无 DDA）
+make CARD_TARGET=j3r180 card-emv-perso CARD_EMV_PERSO_SCRIPT=perso/emv/sample-j3r180-test.perso  # 测试集（04/06/08）
 make clean                 # 清理 build/
 ```
 

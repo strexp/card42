@@ -40,13 +40,19 @@ public class RetailMac implements MacAlgorithm {
 
     private final DESKey cbcKey;
     private final DESKey finalKey;
+    /** Two-key 3DES key object for the native Alg3 MAC (null when not allowed). */
+    private final DESKey alg3Key;
     private final Cipher des;
     private final byte[] block;
+    /** True when the target profile permits the native ISO 9797-1 Alg3 MAC. */
+    private final boolean alg3Allowed;
 
     /** Platform CBC-MAC over an M2-padded message, or null when unavailable. */
     private Signature cbcM2;
     /** Platform raw CBC-MAC over a block-aligned message, or null. */
     private Signature cbcNoPad;
+    /** Platform ISO/IEC 9797-1 Algorithm 3 MAC, or null. */
+    private Signature cbcAlg3;
     /** True once the platform MAC algorithms were probed. */
     private boolean nativeTried;
 
@@ -58,10 +64,26 @@ public class RetailMac implements MacAlgorithm {
     private short pending;
 
     public RetailMac() {
+        this(false);
+    }
+
+    /**
+     * Builds a MAC engine for a target profile.  {@code alg3Allowed} is a
+     * compile-time capability flag: a target that implements the native
+     * {@code Signature.ALG_DES_MAC8_ISO9797_1_M2_ALG3} gets the one-call path;
+     * the manual ISO/IEC 9797-1 Algorithm 3 construction remains the fallback
+     * for the simulator and for any target without it.
+     */
+    public RetailMac(boolean alg3Allowed) {
+        this.alg3Allowed = alg3Allowed;
         cbcKey = (DESKey) KeyBuilder.buildKey(KeyBuilder.TYPE_DES,
                 KeyBuilder.LENGTH_DES, false);
         finalKey = (DESKey) KeyBuilder.buildKey(KeyBuilder.TYPE_DES,
                 KeyBuilder.LENGTH_DES, false);
+        alg3Key = alg3Allowed
+                ? (DESKey) KeyBuilder.buildKey(KeyBuilder.TYPE_DES,
+                        KeyBuilder.LENGTH_DES3_2KEY, false)
+                : null;
         des = Cipher.getInstance(Cipher.ALG_DES_ECB_NOPAD, false);
         block = TransientBuffers.makeByteArray((short) 8);
         pending = 0;
@@ -88,6 +110,14 @@ public class RetailMac implements MacAlgorithm {
         } catch (CryptoException e) {
             cbcNoPad = null;
         }
+        if (alg3Allowed) {
+            try {
+                cbcAlg3 = Signature.getInstance(
+                        Signature.ALG_DES_MAC8_ISO9797_1_M2_ALG3, false);
+            } catch (CryptoException e) {
+                cbcAlg3 = null;
+            }
+        }
     }
 
     /** Loads K1/K2 once per session key (the key is stable within a session). */
@@ -97,6 +127,9 @@ public class RetailMac implements MacAlgorithm {
         }
         cbcKey.setKey(key, keyOff);
         finalKey.setKey(key, (short) (keyOff + 8));
+        if (alg3Key != null) {
+            alg3Key.setKey(key, keyOff);
+        }
         Util.arrayCopyNonAtomic(key, keyOff, loadedKey, (short) 0, (short) 16);
         keyLoaded = true;
     }
@@ -128,6 +161,10 @@ public class RetailMac implements MacAlgorithm {
         ensureNative();
         setKeyOnce(key, keyOff);
         pending = 0;
+        if (cbcAlg3 != null) {
+            cbcAlg3.init(alg3Key, Signature.MODE_SIGN);
+            return;
+        }
         if (cbcM2 != null) {
             cbcM2.init(cbcKey, Signature.MODE_SIGN);
             return;
@@ -138,6 +175,10 @@ public class RetailMac implements MacAlgorithm {
 
     /** Feeds one segment of the message into the streaming CBC part. */
     public void update(byte[] msg, short msgOff, short msgLen) {
+        if (cbcAlg3 != null) {
+            cbcAlg3.update(msg, msgOff, msgLen);
+            return;
+        }
         if (cbcM2 != null) {
             cbcM2.update(msg, msgOff, msgLen);
             return;
@@ -162,6 +203,17 @@ public class RetailMac implements MacAlgorithm {
      * transformation and writes the 8-byte MAC to out/outOff.
      */
     public short doFinal(byte[] out, short outOff) {
+        if (cbcAlg3 != null) {
+            // The native Alg3 signature includes the padding, the CBC-MAC and
+            // the final DES_dec(K2)/DES_enc(K1) transform.  Finalize into the
+            // package's own working block and copy it to the caller: writing a
+            // native MAC directly into a CLEAR_ON_DESELECT array owned by the
+            // applet context proved unreliable on a J3R180.
+            cbcAlg3.sign(loadedKey, (short) 0, (short) 0, block, (short) 0);
+            Util.arrayCopyNonAtomic(block, (short) 0, out, outOff, (short) 8);
+            pending = 0;
+            return (short) 8;
+        }
         if (cbcM2 != null) {
             // The native M2 signature applies method-2 padding itself; an empty
             // trailing segment finalizes the data fed by update().
@@ -249,6 +301,9 @@ public class RetailMac implements MacAlgorithm {
         }
         if (finalKey.isInitialized()) {
             finalKey.clearKey();
+        }
+        if (alg3Key != null && alg3Key.isInitialized()) {
+            alg3Key.clearKey();
         }
         Util.arrayFillNonAtomic(loadedKey, (short) 0, (short) 16, (byte) 0);
         Util.arrayFillNonAtomic(block, (short) 0, (short) 8, (byte) 0);

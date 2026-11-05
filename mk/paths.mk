@@ -16,14 +16,17 @@ DELIVERABLES := $(BUILD_DIR)/deliverables
 OUT_DIR      := $(BUILD_DIR)/out
 GEN_DIR      := $(BUILD_DIR)/gen
 
-# Generated compile-time test switch (rule in mk/cap.mk); also part of the EMV
-# card source set.
-GEN_SRC := $(GEN_DIR)/card42/emv/BuildConfig.java
+# Generated compile-time switches (rules in mk/cap.mk).  Each applet package
+# carries its own TargetConfig so card42.common stays target-agnostic; the MAC
+# engine receives the capability flag through its constructor.
+GEN_EMV_TARGET_SRC   := $(GEN_DIR)/card42/emv/TargetConfig.java
+GEN_EMRTD_TARGET_SRC := $(GEN_DIR)/card42/emrtd/TargetConfig.java
+GEN_SRC              := $(GEN_DIR)/card42/emv/BuildConfig.java
 
 # --- Card sources -----------------------------------------------------------
 CARD_COMMON_SRC := $(shell find $(CARD_COMMON_DIR) -name '*.java')
-CARD_EMV_SRC    := $(shell find $(CARD_EMV_DIR) -name '*.java') $(GEN_SRC)
-CARD_EMRTD_SRC  := $(shell find $(CARD_EMRTD_DIR) -name '*.java' 2>/dev/null)
+CARD_EMV_SRC    := $(shell find $(CARD_EMV_DIR) -name '*.java') $(GEN_SRC) $(GEN_EMV_TARGET_SRC)
+CARD_EMRTD_SRC  := $(shell find $(CARD_EMRTD_DIR) -name '*.java' 2>/dev/null) $(GEN_EMRTD_TARGET_SRC)
 
 # --- External tool paths ----------------------------------------------------
 GPAPI         := $(GPAPI_DIR)/$(GPAPI_VERSION)
@@ -54,7 +57,10 @@ DEPLOY_ALL_CONF := $(DEPLOY_CONF) $(DEPLOY_EMV_TEST_CONF)
 EMV_PERSO_KEYS           ?= perso/emv/sample.perso.sda.keys
 SIM_EMV_PERSO_SCRIPT     ?= perso/emv/sample-test.perso
 SIM_BOTH_EMV_PERSO_SCRIPT ?= perso/emv/sample.perso
-CARD_EMV_PERSO_SCRIPT    ?= perso/emv/sample-j3r180.perso
+# A J3R180 target can carry DDA/CDA now that the crypto objects are created at
+# install; the historical SDA-only script remains available for deployments
+# that deliberately omit them (CARD_EMV_PERSO_SCRIPT=perso/emv/sample-j3r180.perso).
+CARD_EMV_PERSO_SCRIPT    ?= $(if $(filter j3r180,$(CARD_TARGET)),perso/emv/sample.perso,perso/emv/sample-j3r180.perso)
 EMRTD_PERSO_SCRIPT       ?= perso/emrtd/sample-sha256.perso
 
 # --- Host tooling -----------------------------------------------------------

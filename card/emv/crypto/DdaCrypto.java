@@ -38,16 +38,11 @@ public class DdaCrypto {
     public DdaCrypto() {
         EmvScratch.init();
         m1Length = EmvScratch.m1Length;
-        // Create the message-recovery signer at install time, never inside the
-        // Security Domain's personalization transaction: on a J3R180 allocating
-        // a Signature object while processData holds the transaction fails, even
-        // though the algorithm itself is supported (confirmed with a probe).
-        try {
-            iso9796 = (SignatureMessageRecovery) Signature.getInstance(
-                    Signature.ALG_RSA_SHA_ISO9796_MR, false);
-        } catch (Exception e) {
-            iso9796 = null;
-        }
+        // The message-recovery signer is created at install by EmvEngines, never
+        // inside the Security Domain's personalization transaction: on a J3R180
+        // allocating a Signature object while processData holds the transaction
+        // fails, even though the algorithm itself is supported (probe verified).
+        iso9796 = EmvEngines.iso9796();
     }
 
     /** True once a usable private key and signer have been injected. */

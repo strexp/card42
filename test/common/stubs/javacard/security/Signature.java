@@ -30,9 +30,11 @@ public class Signature {
     public static final byte MODE_VERIFY = (byte) 2;
 
     public static final byte ALG_RSA_SHA_PKCS1 = (byte) 1;
+    public static final byte ALG_RSA_SHA_ISO9796_MR = (byte) 30;
     public static final byte ALG_RSA_SHA_256_PKCS1 = (byte) 4;
     public static final byte ALG_DES_MAC8_NOPAD = (byte) 10;
     public static final byte ALG_DES_MAC8_ISO9797_M2 = (byte) 11;
+    public static final byte ALG_DES_MAC8_ISO9797_1_M2_ALG3 = (byte) 12;
     public static final byte ALG_ECDSA_SHA_256 = (byte) 33;
     /** Card-side RSA-PSS with SHA-256 (Terminal Authentication RSA profile). */
     public static final byte ALG_RSA_SHA_256_PKCS1_PSS = (byte) 21;
@@ -51,6 +53,7 @@ public class Signature {
     private byte[] desKey;
     private ByteArrayOutputStream desData;
     private boolean desM2;
+    private boolean desAlg3;
 
     private boolean ecdsaPlain;
 
@@ -59,7 +62,8 @@ public class Signature {
     }
 
     public static Signature getInstance(byte algorithm, boolean externalAccess) {
-        if (algorithm == ALG_DES_MAC8_ISO9797_M2 || algorithm == ALG_DES_MAC8_NOPAD) {
+        if (algorithm == ALG_DES_MAC8_ISO9797_M2 || algorithm == ALG_DES_MAC8_NOPAD
+                || algorithm == ALG_DES_MAC8_ISO9797_1_M2_ALG3) {
             if (System.getProperty(SOFTWARE_DES_MAC_PROPERTY) != null) {
                 throw new CryptoException((short) 1); // NO_SUCH_ALGORITHM
             }
@@ -98,11 +102,13 @@ public class Signature {
         if (ecdsaPlain) {
             return;
         }
-        if (algorithm == ALG_DES_MAC8_ISO9797_M2 || algorithm == ALG_DES_MAC8_NOPAD) {
-            desKey = new byte[8];
+        if (algorithm == ALG_DES_MAC8_ISO9797_M2 || algorithm == ALG_DES_MAC8_NOPAD
+                || algorithm == ALG_DES_MAC8_ISO9797_1_M2_ALG3) {
+            desAlg3 = algorithm == ALG_DES_MAC8_ISO9797_1_M2_ALG3;
+            desKey = new byte[desAlg3 ? 16 : 8];
             ((DESKey) theKey).getKey(desKey, (short) 0);
             desData = new ByteArrayOutputStream();
-            desM2 = algorithm == ALG_DES_MAC8_ISO9797_M2;
+            desM2 = algorithm != ALG_DES_MAC8_NOPAD;
             return;
         }
         try {
@@ -175,10 +181,21 @@ public class Signature {
         try {
             javax.crypto.Cipher des = javax.crypto.Cipher.getInstance("DES/CBC/NoPadding");
             des.init(javax.crypto.Cipher.ENCRYPT_MODE,
-                    new SecretKeySpec(desKey, "DES"), new IvParameterSpec(new byte[8]));
+                    new SecretKeySpec(Arrays.copyOfRange(desKey, 0, 8), "DES"),
+                    new IvParameterSpec(new byte[8]));
             byte[] ciphertext = des.doFinal(padded);
             byte[] mac = new byte[8];
             System.arraycopy(ciphertext, ciphertext.length - 8, mac, 0, 8);
+            if (desAlg3) {
+                // Final DES_dec(K2)/DES_enc(K1) transform of ISO 9797-1 Alg 3.
+                javax.crypto.Cipher des2 = javax.crypto.Cipher.getInstance("DES/ECB/NoPadding");
+                des2.init(javax.crypto.Cipher.DECRYPT_MODE,
+                        new SecretKeySpec(Arrays.copyOfRange(desKey, 8, 16), "DES"));
+                mac = des2.doFinal(mac);
+                des2.init(javax.crypto.Cipher.ENCRYPT_MODE,
+                        new SecretKeySpec(Arrays.copyOfRange(desKey, 0, 8), "DES"));
+                mac = des2.doFinal(mac);
+            }
             return mac;
         } catch (Exception e) {
             throw new CryptoException((short) 1);
@@ -243,7 +260,8 @@ public class Signature {
     }
 
     public short getLength() {
-        if (algorithm == ALG_DES_MAC8_ISO9797_M2 || algorithm == ALG_DES_MAC8_NOPAD) {
+        if (algorithm == ALG_DES_MAC8_ISO9797_M2 || algorithm == ALG_DES_MAC8_NOPAD
+                || algorithm == ALG_DES_MAC8_ISO9797_1_M2_ALG3) {
             return 8;
         }
         if (ecdsaPlain) {

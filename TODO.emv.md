@@ -29,7 +29,9 @@
   - **主机分层**：`host/` 只含产品栈，库层不依赖测试设施；依赖方向由 `LayeringTest` 守卫。
   - **真卡 J3R180（GP 2.3 / SCP02）**：安装、个性化与端到端交易（非接触 + 接触）走通；
     APPLICATION BLOCK 后 SELECT 回 `6283`、日志 SFI15 仍可读；加密脱机 PIN 全通过；
-    DDA/CDA 不可个性化（卡不实现 `ALG_RSA_SHA_ISO9796_MR`），用 SDA + ICC PIN 密钥对；
+    **DDA/CDA 可用**（原生 `ALG_RSA_SHA_ISO9796_MR`；早期 `6A80` 是 GP 个性化事务内分配
+    `Signature` 失败，已在安装期创建修复，`EmvFlowTest` 真卡 DDA/CDA 全绿）；
+    `CARD_TARGET=j3r180` 还启用原生 `ALG_DES_MAC8_ISO9797_1_M2_ALG3`；
     测试实例 `04/06/08` 真卡回归（含 `BoundaryTest`/`VelocityTest`/`AesFlowTest`）。
   - **生产实例真卡回归**：仅部署生产 4 实例 + J3R180 生产脚本时，卡侧最新规范修复全绿，
     全程无 `6F00`/`6883`。

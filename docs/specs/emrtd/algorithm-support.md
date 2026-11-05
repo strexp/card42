@@ -127,8 +127,9 @@ TAv1 or 2 for TAv2, efCVCA FileID OPTIONAL -- MUST NOT be used for version 2 }`
 
 > 平台缺失但**已用替代路径绕开、不构成功能缺口**：`Signature.ALG_AES_CMAC_128`（改用
 > `Cipher.ALG_AES_BLOCK_128_CBC_NOPAD` 批量链式）、`ALG_DES_MAC*_ISO9797_1_M2_ALG3`（jcsl 缺，
-> 改用 `ALG_DES_MAC8_ISO9797_M2`/`NOPAD` 或手工构造）、`ALG_RSA_SHA_ISO9796_MR`（J3R180 缺，
-> 项目本就用 `ALG_RSA_NOPAD` 手工做 ISO 9796-2 编码）。详见
+> 改用 `ALG_DES_MAC8_ISO9797_M2`/`NOPAD` 或手工构造；J3R180 已实测原生可用，由
+> `CARD_TARGET=j3r180` 选择）、`ALG_RSA_SHA_ISO9796_MR`（J3R180 已实测原生可用；eMRTD AA
+> 仍用 `ALG_RSA_NOPAD` 手工 ISO 9796-2 编码，以统一控制 SHA-1/SHA-256 与 trailer）。详见
 > [`../common/cryptography.md`](../common/cryptography.md) §1/§4.1。
 
 ## 4. 可实现但未做项（○ 的清单）

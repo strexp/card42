@@ -21,14 +21,18 @@
 > jcsl 亦**不实现 AES-192/256**（`LENGTH_AES_256` / `ALG_AES_BLOCK_256_*` 抛
 > `NO_SUCH_ALGORITHM`），故卡侧 CV '6' 仅 AES-128。
 >
-> 以上是 **API jar 的可用性**，不等于每张真卡都实现。实测 NXP J3R180（GP 2.3 / JavaCard v3）
-> **不实现 `Signature.ALG_RSA_SHA_ISO9796_MR`**：标准 n/d（`TYPE_RSA_PRIVATE`）与 CRT
-> （`TYPE_RSA_CRT_PRIVATE`）两种 DDA/CDA 私钥都在 `Signature.getInstance` 处失败
-> （`DdaCrypto.setPrivateKey` 映射为 `6A80`），而 `KeyBuilder.TYPE_RSA_PRIVATE` +
-> `Cipher.ALG_RSA_NOPAD`（加密 PIN）正常。故该卡无法个性化 DDA/CDA，只能 SDA + ICC PIN
-> 密钥对（支持加密脱机 PIN `P2=88`；`perso/emv/sample-j3r180.perso` 的 CVM List 为明文
-> `01 00`，真卡实测接触交易 CVM Results `01 00 02`；见
-> [personalization.md](../emv/personalization.md) §6 的 `@sda records pin`）。
+> 以上是 **API jar 的可用性**，不等于每张真卡都实现。NXP J3R180（GP 2.3 / JavaCard v3）
+> 实测（AlgTest 1.8.4 + 一次性探针，2026-11-05）：
+>
+> - `Signature.ALG_RSA_SHA_ISO9796_MR` **可用**，返回对象实现 `SignatureMessageRecovery`；
+>   原生消息恢复签名与手工 ISO/IEC 9796-2（`Cipher.ALG_RSA_NOPAD`）结果一致。
+> - `Signature.ALG_DES_MAC8_ISO9797_1_M2_ALG3` **可用**；jcsl 不实现，故由
+>   `CARD_TARGET` 的 `DES_MAC_ALG3_NATIVE` 选择原生或手工路径（§4）。
+>
+> 早期 `sample.perso` 在 J3R180 上个性化回 `6A80` 的根因不是算法缺失，而是在 GP 安全域
+> `Personalization.processData` 事务内分配 `Signature`/`Cipher` 对象失败；现在
+> `DdaCrypto`/`PinCrypto` 在 applet 安装期创建这些对象，`setPrivateKey` 只注入密钥
+> （见 [personalization.md](../emv/personalization.md) §6）。
 
 ## 2. 会话密钥派生（`card/emv/crypto/SessionKey.java`）
 
@@ -82,13 +86,21 @@ SK = AES(MK)[R]        R 为 16 B
 
 ## 4. Retail MAC（`card/common/crypto/RetailMac.java`）
 
-ISO/IEC 9797-1 Algorithm 3（ARPC Method 2、SM MAC）。CBC 段优先用平台 MAC 引擎：
-`Signature.ALG_DES_MAC8_ISO9797_M2`（M2 填充消息）与 `ALG_DES_MAC8_NOPAD`（已对齐消息），
-再补两步 `Cipher.ALG_DES_ECB_NOPAD` 的终变换 `DES_dec(K2)`/`DES_enc(K1)`；`Signature` 只
-在首次 MAC 时探测（`ensureNative()`），平台报 `NO_SUCH_ALGORITHM`（如 jcsl 不支持这些或
-`ALG_DES_MAC*_ISO9797_1_M2_ALG3`）即回退到用 `Cipher.ALG_DES_ECB_NOPAD` 手工逐块的等价构造。
-两条路径源码同一份：真卡一次调用完成整段 CBC-MAC，模拟器走手工循环。会话密钥只在变化时
-`setKey` 一次（`zeroize()` 清缓存）。主机侧 `AcCrypto.macAlg3` 用同一构造并以经典向量校验。
+ISO/IEC 9797-1 Algorithm 3（ARPC Method 2、SM MAC）。`RetailMac` 有三条等价路径：
+
+- **原生 Alg3**（`CARD_TARGET=j3r180`，`TargetConfig.DES_MAC_ALG3_NATIVE=true`）：
+  `Signature.ALG_DES_MAC8_ISO9797_1_M2_ALG3` 一次完成填充、CBC-MAC 与终变换；签名结果先写入
+  包内工作块再拷贝给调用方（J3R180 上直接把原生 MAC 写进 applet context 的
+  `CLEAR_ON_DESELECT` 缓冲不可靠，实测会得到全 0）。
+- **原生 CBC-MAC**（jcsl/无 Alg3）：`ALG_DES_MAC8_ISO9797_M2`（M2 填充消息）与
+  `ALG_DES_MAC8_NOPAD`（已对齐消息），再补两步 `Cipher.ALG_DES_ECB_NOPAD` 的终变换
+  `DES_dec(K2)`/`DES_enc(K1)`。
+- **手工 CBC-MAC**：平台连上述 `Signature` 也不支持时，用 `Cipher.ALG_DES_ECB_NOPAD` 逐块
+  构造。
+  `Signature` 只在首次 MAC 时探测（`ensureNative()`）。`macAligned` 表示已对齐消息，不能
+  使用 M2 Alg3（会多补一块），继续走 `NOPAD`/手工路径。两条路径源码同一份：真卡一次调用完成
+  整段 CBC-MAC，模拟器走手工循环。会话密钥只在变化时 `setKey` 一次（`zeroize()` 清缓存）。
+  主机侧 `AcCrypto.macAlg3` 用同一构造并以经典向量校验。
 参考真机 ePassport applet（`tools/passportapplet` 的 `JCOP41PassportCrypto`）用完全相同的
 「`ALG_DES_MAC8_ISO9797_M2` + 两次单 DES ECB」构造。
 

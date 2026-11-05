@@ -6,6 +6,7 @@
 #   make JC_TARGET=3.1.0 JC_API_VERSION=3.1.0
 #   make TEST_CONTACTLESS=1            (test build, docs/specs/common/architecture.md §7)
 #   make CAP_MODE=release test-emv-sim (deploy/test the release CAPs instead of debug)
+#   make CARD_TARGET=j3r180 card-emv (build CAPs for an NXP J3R180; default jcsl)
 #
 # The tunable defaults live in config/*.mk (one file per category); copy
 # config/local.mk.example to config/local.mk for persistent local overrides.
@@ -59,6 +60,7 @@ help:
 	@echo '  make card-<mod>-install   real card: load CAPs + create instances'
 	@echo '  make card-<mod>-perso     real card: store the personalization data'
 	@echo '  make CAP_MODE=release ... deploy/test the release CAPs (default: debug)'
+	@echo '  make CARD_TARGET=j3r180 ... build/deploy the NXP J3R180 profile (default: jcsl)'
 
 clean:
 	rm -rf $(BUILD_DIR)

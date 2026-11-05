@@ -1,10 +1,10 @@
 # card42 personalization script — test set for J3R180 (no DDA/CDA).
 #
 # The production counterpart is perso/emv/sample-j3r180.perso; the simulator test
-# set is perso/emv/sample-test.perso.  This script combines both for real-card
-# testing on the NXP J3R180, which does not implement
-# Signature.ALG_RSA_SHA_ISO9796_MR (the ICC DDA/CDA private key cannot be
-# installed: personalizing it fails with 6A80):
+# set is perso/emv/sample-test.perso.  This SDA-only script combines both for
+# real-card testing on an NXP J3R180 when DDA/CDA are deliberately omitted
+# (the card does support native ISO 9796-2 MR; CARD_TARGET=j3r180 defaults to
+# sample.perso with DDA/CDA):
 #
 #   43415244420101/02, PSE, PPSE   production set, as in sample-j3r180.perso
 #   43415244420104                 no-key boundary instance (no @sda)

@@ -34,13 +34,9 @@ public class PinCrypto {
     private Cipher pinCipher;
 
     public PinCrypto() {
-        // Create the raw-RSA cipher at install time, never inside the Security
-        // Domain's personalization transaction (see DdaCrypto).
-        try {
-            pinCipher = Cipher.getInstance(Cipher.ALG_RSA_NOPAD, false);
-        } catch (Exception e) {
-            pinCipher = null;
-        }
+        // The raw-RSA cipher is created at install by EmvEngines, never inside
+        // the Security Domain's personalization transaction (see DdaCrypto).
+        pinCipher = EmvEngines.rsaNoPad();
     }
 
     /** True once a usable private key and cipher have been injected. */

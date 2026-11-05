@@ -5,6 +5,9 @@ import card42.common.RetailMac;
 
 import javacard.security.MessageDigest;
 import javacard.security.RandomData;
+import javacard.security.Signature;
+import javacard.security.SignatureMessageRecovery;
+import javacardx.crypto.Cipher;
 
 /* Package-shared crypto engines and helpers for the EMV applets.
  *
@@ -41,6 +44,12 @@ final class EmvEngines {
     private static RandomData random;
     /** SHA-1 for the CDA Transaction Data Hash Code (EMV v4.4 Book 2 §6.6). */
     private static MessageDigest sha1;
+    /** Shared ISO 9796-2 message-recovery signer (DDA/CDA). */
+    private static SignatureMessageRecovery iso9796;
+    private static boolean iso9796Tried;
+    /** Shared raw RSA cipher for the enciphered offline PIN. */
+    private static Cipher rsaNoPad;
+    private static boolean rsaNoPadTried;
 
     private EmvEngines() {
     }
@@ -51,11 +60,13 @@ final class EmvEngines {
         aesCmac();
         random();
         sha1();
+        iso9796();
+        rsaNoPad();
     }
 
     static RetailMac retailMac() {
         if (retailMac == null) {
-            retailMac = new RetailMac();
+            retailMac = new RetailMac(TargetConfig.DES_MAC_ALG3_NATIVE);
         }
         return retailMac;
     }
@@ -79,5 +90,39 @@ final class EmvEngines {
             sha1 = MessageDigest.getInstance(MessageDigest.ALG_SHA, false);
         }
         return sha1;
+    }
+
+    /**
+     * Shared ISO 9796-2 message-recovery signer.  Creating it once per package
+     * (at install) keeps the object out of the Security Domain's
+     * personalization transaction and avoids one signer per payment instance;
+     * only one command is processed at a time, so the caller re-inits it.
+     */
+    static SignatureMessageRecovery iso9796() {
+        if (!iso9796Tried) {
+            iso9796Tried = true;
+            if (TargetConfig.DDA_ISO9796_MR_NATIVE) {
+                try {
+                    iso9796 = (SignatureMessageRecovery) Signature.getInstance(
+                            Signature.ALG_RSA_SHA_ISO9796_MR, false);
+                } catch (Exception e) {
+                    iso9796 = null;
+                }
+            }
+        }
+        return iso9796;
+    }
+
+    /** Shared raw RSA cipher for the enciphered offline PIN. */
+    static Cipher rsaNoPad() {
+        if (!rsaNoPadTried) {
+            rsaNoPadTried = true;
+            try {
+                rsaNoPad = Cipher.getInstance(Cipher.ALG_RSA_NOPAD, false);
+            } catch (Exception e) {
+                rsaNoPad = null;
+            }
+        }
+        return rsaNoPad;
     }
 }

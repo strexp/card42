@@ -29,6 +29,7 @@ UNIT_SRC      := $(shell find test/emv/unit -name '*.java') \
                  $(shell find test/common -name '*.java')
 
 UNIT_CARD_SRC := \
+  $(GEN_EMV_TARGET_SRC) $(GEN_EMRTD_TARGET_SRC) \
   $(CARD_COMMON_DIR)/applet/ApduIo.java $(CARD_COMMON_DIR)/applet/AppletBase.java \
   $(CARD_COMMON_DIR)/applet/InstallParams.java $(CARD_COMMON_DIR)/applet/IsoStatus.java \
   $(CARD_COMMON_DIR)/applet/PersoErrors.java \

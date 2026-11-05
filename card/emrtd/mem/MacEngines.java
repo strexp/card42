@@ -38,7 +38,7 @@ final class MacEngines {
 
     static RetailMac retailMac() {
         if (retailMac == null) {
-            retailMac = new RetailMac();
+            retailMac = new RetailMac(TargetConfig.DES_MAC_ALG3_NATIVE);
         }
         return retailMac;
     }

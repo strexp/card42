@@ -53,6 +53,7 @@ final class CardCryptoVectorTest {
         // platform-native MAC engine and on the manual fallback used when the
         // platform reports NO_SUCH_ALGORITHM (the simulator).
         retailMacSoftwareFallback();
+        retailMacNativeAlg3();
 
         // --- RetailMac: ISO/IEC 9797-1 algorithm 3, padding method 2 --------
         byte[] alg3Key = Hex.parse("0123456789ABCDEFFEDCBA9876543210");
@@ -209,6 +210,36 @@ final class CardCryptoVectorTest {
         Asserts.sw((short) 0x6700, () -> sk.deriveAes(mkAes, (short) 8, rAes,
                         (short) 0, new byte[16], (short) 0),
                 "SessionKey.deriveAes non-128 length -> 6700");
+    }
+
+    /**
+     * The native ISO/IEC 9797-1 Algorithm 3 path ({@link RetailMac(boolean)} with
+     * {@code true}), used by the J3R180 target.  The stub implements the full
+     * Alg3 signature, so this also guards that the one-shot native result is
+     * written to the caller's output buffer (not the internal CBC block).
+     */
+    private static void retailMacNativeAlg3() throws Exception {
+        byte[] key = Hex.parse("0123456789ABCDEFFEDCBA9876543210");
+        byte[] msg = "7654321 Now is the time for ".getBytes();
+        byte[] out = new byte[16];
+        RetailMac mac = new RetailMac(true);
+        short n = mac.mac(key, (short) 0, (short) 16, msg, (short) 0,
+                (short) msg.length, out, (short) 0);
+        Asserts.eq(8, n, "RetailMac native Alg3 length");
+        Asserts.bytes(Hex.parse("863BE25DAF06098B"), Arrays.copyOf(out, n),
+                "RetailMac native Alg3 vector");
+        Asserts.bytes(retailMacJce(key, msg), Arrays.copyOf(out, n),
+                "RetailMac native Alg3 agrees with independent JCE retail MAC");
+
+        n = mac.mac(key, (short) 0, (short) 16, msg, (short) 0,
+                (short) msg.length, out, (short) 0);
+        mac.start(key, (short) 0, (short) 16);
+        mac.update(msg, (short) 0, (short) 10);
+        mac.update(msg, (short) 10, (short) (msg.length - 10));
+        byte[] streamed = new byte[16];
+        n = mac.doFinal(streamed, (short) 0);
+        Asserts.bytes(Arrays.copyOf(out, 8), Arrays.copyOf(streamed, n),
+                "RetailMac native Alg3 streaming equals one-shot");
     }
 
     /**

@@ -105,12 +105,15 @@ make test-emv-sim    # EMV matrix: deploy + personalize + every EMV suite
 make test-emrtd-sim  # eMRTD matrix: LDS1 + LDS2 + BAC + SM + PA + AA + PACE
 make CAP_MODE=release test-emv-sim  # run the matrix with the release CAPs
 make TEST_CONTACTLESS=1 test-emv-sim  # contactless flow via the PPSE (test build)
+make CARD_TARGET=j3r180 card-emv-install card-emv-perso  # NXP J3R180 image
 make clean           # remove the build directory
 ```
 
 One `make` produces both CAP variants under `build/deliverables/`: the release
 CAPs (`card42-common.cap` / `card42-emv.cap` / `card42-emrtd.cap`, no converter
-`-debug`) and the debug CAPs (`*-debug.cap`).  `CAP_MODE` (default `debug`)
+`-debug`) and the debug CAPs (`*-debug.cap`).  `CARD_TARGET` (default `jcsl`)
+selects the compile-time card profile (`jcsl` or `j3r180`): non-default targets
+get a `-<target>` CAP suffix (`card42-emv-j3r180.cap`).  `CAP_MODE` (default `debug`)
 selects which variant the `sim-*`/`card-*`/`test-*` targets deploy and test; it
 never appears in a target name.  The install/perso/test targets share one shape
 for every module keyword `<mod>` = `emv` | `emrtd` | `both`:

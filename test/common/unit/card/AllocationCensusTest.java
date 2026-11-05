@@ -52,8 +52,13 @@ final class AllocationCensusTest {
      * source ({@code KeyBuilder.buildKey}, {@code Cipher.getInstance}, ...).
      * They still consume persistent or transient heap, so they are tracked
      * separately; this is a snapshot, not a full heap model.
+     *
+     * 62: the target-gated native ISO 9797-1 Alg3 path adds one 2-key DESKey
+     * ({@code KeyBuilder.buildKey}) and one {@code Signature.getInstance} in the
+     * package-shared RetailMac; the simulator target never allocates them
+     * because {@code CARD_TARGET=jcsl} sets {@code DES_MAC_ALG3_NATIVE=false}.
      */
-    private static final int PLATFORM_CEILING = 60;
+    private static final int PLATFORM_CEILING = 62;
 
     private static final Pattern NEW = Pattern.compile("\\bnew\\b");
     private static final Pattern TRANSIENT =

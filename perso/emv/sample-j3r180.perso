@@ -1,9 +1,10 @@
 # card42 personalization script — production set for J3R180 (no DDA/CDA).
 #
-# The NXP J3R180 does not implement Signature.ALG_RSA_SHA_ISO9796_MR, so the
-# ICC DDA/CDA private key cannot be installed (personalizing it fails with
-# 6A80).  This variant keeps what works on that card: SDA (records 2-5) and
-# the enciphered offline PIN (PIN key pair), and drops the DDA/CDA key:
+# SDA-only compatibility variant.  The NXP J3R180 does implement native
+# Signature.ALG_RSA_SHA_ISO9796_MR (probe 2026-11-05); CARD_TARGET=j3r180 now
+# defaults to sample.perso with DDA/CDA.  This variant keeps only SDA (records
+# 2-5) and the enciphered offline PIN (PIN key pair), for deployments that
+# deliberately omit the DDA/CDA key:
 #   @sda records pin       records 2-5 + ICC PIN key, no DDA/CDA key
 #   AIP 0x5800 (contact)   SDA + CVM + terminal risk management
 #   AIP 0x4800 (ctls)      SDA + terminal risk management
