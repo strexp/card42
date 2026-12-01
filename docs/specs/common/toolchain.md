@@ -16,10 +16,11 @@
 
 ```
 make                 # debug + release CAP 两套 + 五个主机 jar（一次产出）
-make card            # card-common + card-emv + card-emrtd（各 debug + release）
+make card            # card-common + card-emv + card-emrtd + card-usim（各 debug + release）
 make card-common     # 库 CAP（card42-common-jcsl.cap + card42-common-jcsl-debug.cap）
 make card-emv        # EMV CAP（card42-emv-jcsl.cap + card42-emv-jcsl-debug.cap）
 make card-emrtd      # eMRTD CAP（card42-emrtd-jcsl.cap + card42-emrtd-jcsl-debug.cap）
+make card-usim       # USIM 阶段 0 CAP（card42-usim-jcsl.cap + card42-usim-jcsl-debug.cap）
 make host            # host-common + host-emv + host-emrtd + host-emv-cli + host-emrtd-cli
 make verify          # 校验全部（release + debug）export 文件
 make TEST_CONTACTLESS=1   # 测试构建（EMV）
@@ -40,7 +41,7 @@ target 能力定义在 `config/targets/*.mk`，`make targets` 打印矩阵，`ma
 `card42-card-debug`、`card42-host`），`release.yml` 在 tag 上附到 draft release（生产下发 release，
 排查用 `-debug`）。
 
-交付物（三个 CAP + 五个主机 jar），每模块 `javac -g` 编译一次、converter 转换两次：
+交付物（生产三个 CAP + USIM 独立 CAP + 七个主机 jar），每模块 `javac -g` 编译一次、converter 转换两次：
 
 - **库 CAP `card42-common`**：编译 `card/common` 到 `build/card/common/bin`；converter 用
   `build/card42common.conf`（debug，含 `-debug`）与 `build/card42common-release.conf`（release，
@@ -51,12 +52,15 @@ target 能力定义在 `config/targets/*.mk`，`make targets` 打印矩阵，`ma
   `build/card42-emv-release.conf`（`-exportpath <GPAPI>/exports23:<common 导出根>`，两个 `-applet`）。
 - **eMRTD CAP `card42-emrtd`**：编译 `card/emrtd` 到 `build/card/emrtd/bin`；converter 用
   `build/card42-emrtd.conf` / `build/card42-emrtd-release.conf`（一个 `-applet`）。
-- **主机五 jar**：`javac` 只用 JDK 编译 `host/common` → `card42-common.jar`；编译 `host/emv`
+- **USIM 阶段 0 CAP `card42-usim`**：编译 `card/usim` 到 `build/card/usim/bin`；converter 用
+  `build/card42-usim.conf` / `build/card42-usim-release.conf`（一个私有 class AID，标准 USIM AID 在 INSTALL 时指定）。
+- **主机七 jar**：`javac` 只用 JDK 编译 `host/common` → `card42-common.jar`；编译 `host/emv`
   中除 `cli/` 外的源码（cp common）→ `card42-emv.jar`（**库**，无 `Main-Class`）；编译
   `host/emv/cli`（cp common + emv 库）→ `card42-emv-cli.jar`（`Main-Class`
   `card42.host.emv.cli.Main`）；eMRTD 同法得 `card42-emrtd.jar`（库）与
-  `card42-emrtd-cli.jar`（`Main-Class` `card42.host.emrtd.cli.Main`）。各 jar 的 Manifest 带
-  `Class-Path: card42-common.jar`（CLI jar 另加对应库 jar），五 jar 同目录即可
+  `card42-emrtd-cli.jar`（`Main-Class` `card42.host.emrtd.cli.Main`）；USIM 同法得
+  `card42-usim.jar`（库）与 `card42-usim-cli.jar`（`Main-Class` `card42.host.usim.cli.Main`）。各 jar 的 Manifest 带
+  `Class-Path: card42-common.jar`（CLI jar 另加对应库 jar），七 jar 同目录即可
   `java -jar card42-emv-cli.jar … <command> <subcommand>`；库 jar 不含 CLI，第三方应用可直接
   依赖 `card42-common.jar` + `card42-emv.jar` / `card42-emrtd.jar`。
 
@@ -68,11 +72,12 @@ target 能力定义在 `config/targets/*.mk`，`make targets` 打印矩阵，`ma
 `j3r180=true`（`RetailMac` 使用 `Signature.ALG_DES_MAC8_ISO9797_1_M2_ALG3`，失败仍回退手工路径）。
 DDA/CDA 的 ISO 9796-2 签名在安装期创建，J3R180 已由探针确认原生可用。
 
-`make verify` 对当前 target 的 release + debug 共六个 `.exp` 跑 `verifyexp.sh`；`carddump` 业务 `Import.cap` 可见
+`make verify` 对当前 target 的 release + debug 共八个 `.exp` 跑 `verifyexp.sh`；`carddump` 业务 `Import.cap` 可见
 `card42.common` 的 package AID（`43 41 52 44 42 00`）。
 
 部署计划（见 §4/§5）：`deploy.conf`（both）、`deploy-emv.conf`（EMV 生产）、
-`deploy-emv-test.conf`（EMV 测试实例 04/06/08）、`deploy-emrtd.conf`（eMRTD LDS1/LDS2）。
+`deploy-emv-test.conf`（EMV 测试实例 04/06/08）、`deploy-emrtd.conf`（eMRTD LDS1/LDS2）、
+`deploy-usim.conf`（独立 USIM 阶段 0，无个性化步骤）。
 
 `TEST_CONTACTLESS=1` 重新生成 `build/gen/card42/emv/BuildConfig.java`
 （`ALLOW_CONTACTLESS_ON_CONTACT`），仅在值变化时改写。
@@ -83,16 +88,16 @@ DDA/CDA 的 ISO 9796-2 签名在安装期创建，J3R180 已由探针确认原�
 
 | 文件 | 内容 |
 |------|------|
-| `config/build.mk` | 输出目录、三个源码目录（`CARD_COMMON_DIR`/`CARD_EMV_DIR`/`CARD_EMRTD_DIR`）、`TEST_CONTACTLESS`、`CAP_MODE` |
+| `config/build.mk` | 输出目录、四个源码目录（`CARD_COMMON_DIR`/`CARD_EMV_DIR`/`CARD_EMRTD_DIR`/`CARD_USIM_DIR`）、`TEST_CONTACTLESS`、`CAP_MODE` |
 | `config/toolchain.mk` | `JAVA_HOME`、`JAVA`、`JAVAC`、`JAR`、`JAVAC_RELEASE` |
 | `config/target.mk` | `JC_TARGET`/`JC_API_VERSION`、`CARD_TARGET` 选择与能力校验 |
 | `config/targets/*.mk` | 每个 target 一个文件：CAP 后缀与已验证/启用的能力 |
 | `config/externals.mk` | Java Card SDK、GlobalPlatform API、GPPro jar |
-| `config/ids.mk` | 统一 RID、三个 package/applet 名与 AID、common/emv 版本（eMRTD 无版本变量） |
+| `config/ids.mk` | 统一 RID、common/EMV/eMRTD/USIM package/applet 名与 AID、package 版本 |
 | `config/simulator.mk` | 模拟器端口、SCP03 keyset、PIN、部署计划、`GP_SIM` |
-| `config/card.mk` | 真卡 GPPro 参数（`GP_ARGS`、`GP_PERSONALIZE`、`CARD_NEW_*`）+ eMRTD LDS1 安装（`EMRTD_LDS1_AID`/`EMRTD_LDS1_PRIVS`） |
+| `config/card.mk` | 真卡 GPPro 参数（`GP_ARGS`、`GP_PERSONALIZE`、`CARD_NEW_*`）+ eMRTD LDS1 与 USIM 实例安装权限 |
 
-构建规则在 `mk/*.mk`，每类一个文件：`paths`（派生路径/源码清单）、`cap`（三个 CAP，debug+release）、
+构建规则在 `mk/*.mk`，每类一个文件：`paths`（派生路径/源码清单）、`cap`（生产三个 CAP + USIM 阶段 0 CAP，debug+release）、
 `targets`（target 矩阵与校验）、`host`（五个 jar）、`sim`（模拟器生命周期）、`deploy`（模拟器/真卡安装与个性化）、
 `test`（集成矩阵）、`unit`（纯 JVM 单测）。顶层 `Makefile` 只做配置 include、聚合 `all`/`clean`/`help`。
 
@@ -113,6 +118,7 @@ gitignore，用于私密密钥）< 环境变量 < 命令行，如 `make JAVA_HOM
 | `APPLET_CLASS` / `APPLET_AID` | `card42.emv.PaymentApplet` / `…:01:01` | 支付 applet |
 | `DIRECTORY_CLASS` / `DIRECTORY_AID` | `card42.emv.DirectoryApplet` / `…:01:03` | 目录 applet |
 | `EMRTD_PACKAGE_NAME` / `EMRTD_PACKAGE_AID` | `card42.emrtd` / `…:02` | eMRTD package |
+| `USIM_PACKAGE_NAME` / `USIM_PACKAGE_AID` | `card42.usim` / `…:03` | USIM 阶段 0 package；标准 USIM AID 仅在 INSTALL 时使用 |
 | `EMRTD_CLASS` / `EMRTD_AID` | `card42.emrtd.EmrtdApplet` / `…:02:01` | eMRTD applet |
 | `TEST_CONTACTLESS` | `0` | `1`=允许非接触实例在接触接口被选中 |
 | `CARD_TARGET` | `jcsl` | 目标 profile：选择 `config/targets/<target>.mk`；决定已验证/启用的能力与 CAP 名后缀（`-jcsl`/`-j3r180`） |
@@ -205,6 +211,14 @@ Oracle `socketprovider`。NG 被上游标注为**实验性**（`nextgen/README.m
 progress. **Do not use.**”），故**只用于模拟器**；真卡一律不加 `--ng`（见 §5）。NG 选项/语义
 随版本漂移，需含 NG 的 GPPro 构建；本项目验证版本 `globalplatformpro-git
 26.06.04.r26.gb976523`（manifest 26.09.01-SNAPSHOT）。
+
+> **2026-12-03 调查**：当前 Arch 包 `globalplatformpro-git
+> 26.06.04.r54.g5d8b096-1`（jar manifest `26.11.29-SNAPSHOT`）**不含
+> `pro/javacard/gp/ng` 类**：`--ng` 被解析但会回退 classic PC/SC，`--simulator`
+> 直接报 `simulator is not a recognized option`。因此**不能**通过删除 `--ng` 修复；
+> 删除 `--ng --simulator` 会让 GPPro 走真实 PC/SC 读卡器，存在误写实卡的风险。
+> 模拟器部署应换回含 NG 的 GPPro 构建，或使用 Java Card SDK 的 AMService
+> （见 `TODO.usim.md` 与 `docs/specs/usim/phase4.md`）。
 
 ### 模拟器限制
 
@@ -387,12 +401,13 @@ eMRTD 真卡：`card-emrtd-install` 创建的 LDS1 实例带 GP `CardReset` 权�
 
 ```bash
 make                       # debug + release CAP 两套 + 五个主机 jar
-make card / card-common / card-emv / card-emrtd
+make card / card-common / card-emv / card-emrtd / card-usim
 make host / host-common / host-emv / host-emrtd / host-emv-cli / host-emrtd-cli
 make verify                # 校验全部（release + debug）export
 make CAP_MODE=release ...  # 用 release CAP 部署/测试（默认 debug）
 make TEST_CONTACTLESS=1    # 测试构建
 make sim-emv-install / sim-emrtd-install / sim-both-install   # 启动 + 安装（加载 CAP + 建实例）
+make sim-usim-install / test-usim-sim                        # USIM 阶段 0（无个性化）
 make sim-emv-perso / sim-emrtd-perso / sim-both-perso         # 个性化
 make test-emv-sim              # EMV：部署 + 个性化 + 全部 suite（含 CardBlockTest 重启阶段）
 make test-emv-sim-run S=AesFlowTest # 起模拟器并只跑一个 EMV suite
@@ -408,6 +423,8 @@ make sim-stop              # 停止模拟器
 make card-both-install         # 真卡安装 both（common+emv+emrtd，deploy.conf 生产实例）
 make card-emv-install          # 真卡安装 EMV（含 04/06/08 测试实例）
 make card-emrtd-install        # 真卡安装 eMRTD（common+emrtd）
+make card-usim-install         # 真卡安装 USIM 阶段 0（写卡前须单独确认，不清旧应用）
+make card-usim-install USIM_LOAD_COMMON=0  # 复用真卡已有 card42.common，仅 LOAD USIM CAP
 make card-uninstall            # 真卡清卡（删除全部实例 + emv/emrtd package）
 make card-both-perso           # 真卡个性化 both（EMV 生产集 + eMRTD 样例）
 make CARD_TARGET=j3r180 card-emv-perso   # J3R180：默认 sample.perso（含 DDA/CDA）

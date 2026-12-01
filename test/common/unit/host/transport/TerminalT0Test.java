@@ -60,6 +60,27 @@ final class TerminalT0Test {
         Asserts.eq(0x9000, l.getSW(), "resend SW");
         Asserts.bytes(Hex.parse("00B2010C0C"), wrongLe.commands.get(1).getBytes(),
                 "resend uses Le=SW2");
+
+        // '6C xx' on a case-1 APDU (no Le field): the Le must be APPENDED, not
+        // written over P2 (CommandAPDU(ne=0) has no Le at all).
+        ScriptedChannel case1 = new ScriptedChannel();
+        case1.add("6C09");
+        case1.add("9000");
+        ResponseAPDU c1 = new Terminal(case1).transmit(new CommandAPDU(0x80, 0xF1, 0, 0, 0));
+        Asserts.eq(0x9000, c1.getSW(), "case-1 resend SW");
+        Asserts.bytes(Hex.parse("80F1000009"), case1.commands.get(1).getBytes(),
+                "case-1 resend appends Le instead of corrupting P2");
+
+        // '6C xx' on a case-3 APDU (Lc + data, no Le): the last byte is payload,
+        // so the Le must likewise be appended.
+        ScriptedChannel case3 = new ScriptedChannel();
+        case3.add("6C09");
+        case3.add("9000");
+        ResponseAPDU c3 = new Terminal(case3).transmit(
+                new CommandAPDU(Hex.parse("80A40200023F00")));
+        Asserts.eq(0x9000, c3.getSW(), "case-3 resend SW");
+        Asserts.bytes(Hex.parse("80A40200023F0009"), case3.commands.get(1).getBytes(),
+                "case-3 resend appends Le without dropping payload");
     }
 
     /** A CardChannel that answers a scripted list of R-APDUs in order. */

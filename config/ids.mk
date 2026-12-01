@@ -26,3 +26,11 @@ EMRTD_PACKAGE_NAME ?= card42.emrtd
 EMRTD_PACKAGE_AID  ?= $(CARD42_RID):0x02
 EMRTD_CLASS        ?= card42.emrtd.EmrtdApplet
 EMRTD_AID          ?= $(CARD42_RID):0x02:0x01
+
+# --- card42-usim package ----------------------------------------------------
+USIM_PACKAGE_NAME    ?= card42.usim
+USIM_PACKAGE_AID     ?= $(CARD42_RID):0x03
+USIM_PACKAGE_VERSION ?= 1.0
+USIM_CLASS           ?= card42.usim.UsimApplet
+# CAP class AID; the standard USIM AID is chosen at INSTALL time.
+USIM_AID             ?= $(CARD42_RID):0x03:0x01

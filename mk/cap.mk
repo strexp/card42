@@ -25,19 +25,26 @@ EMRTD_CAP        := $(DELIVERABLES)/card42-emrtd$(CARD_TARGET_SUFFIX).cap
 EMRTD_EXP        := $(DELIVERABLES)/card42-emrtd$(CARD_TARGET_SUFFIX).exp
 EMRTD_CAP_DEBUG  := $(DELIVERABLES)/card42-emrtd$(CARD_TARGET_SUFFIX)-debug.cap
 EMRTD_EXP_DEBUG  := $(DELIVERABLES)/card42-emrtd$(CARD_TARGET_SUFFIX)-debug.exp
+USIM_CAP         := $(DELIVERABLES)/card42-usim$(CARD_TARGET_SUFFIX).cap
+USIM_EXP         := $(DELIVERABLES)/card42-usim$(CARD_TARGET_SUFFIX).exp
+USIM_CAP_DEBUG   := $(DELIVERABLES)/card42-usim$(CARD_TARGET_SUFFIX)-debug.cap
+USIM_EXP_DEBUG   := $(DELIVERABLES)/card42-usim$(CARD_TARGET_SUFFIX)-debug.exp
 
 # Variant selected by CAP_MODE for deploy/test.
 COMMON_CAP_SEL := $(DELIVERABLES)/card42-common$(CARD_TARGET_SUFFIX)$(CAP_SUFFIX).cap
 EMV_CAP_SEL    := $(DELIVERABLES)/card42-emv$(CARD_TARGET_SUFFIX)$(CAP_SUFFIX).cap
 EMRTD_CAP_SEL  := $(DELIVERABLES)/card42-emrtd$(CARD_TARGET_SUFFIX)$(CAP_SUFFIX).cap
+USIM_CAP_SEL   := $(DELIVERABLES)/card42-usim$(CARD_TARGET_SUFFIX)$(CAP_SUFFIX).cap
 
 # --- Compile output (one javac pass per module, shared by both modes) ------
 COMMON_BIN   := $(BUILD_DIR)/card/common/bin
 EMV_BIN      := $(BUILD_DIR)/card/emv/bin
 EMRTD_BIN    := $(BUILD_DIR)/card/emrtd/bin
+USIM_BIN     := $(BUILD_DIR)/card/usim/bin
 COMMON_STAMP := $(COMMON_BIN)/.compiled
 EMV_STAMP    := $(EMV_BIN)/.compiled
 EMRTD_STAMP  := $(EMRTD_BIN)/.compiled
+USIM_STAMP   := $(USIM_BIN)/.compiled
 
 # --- Converter config (one per module and mode; CONF_RELEASE has no -debug) --
 COMMON_CONF         := $(BUILD_DIR)/card42common.conf
@@ -46,6 +53,8 @@ EMV_CONF            := $(BUILD_DIR)/card42-emv.conf
 EMV_CONF_RELEASE    := $(BUILD_DIR)/card42-emv-release.conf
 EMRTD_CONF          := $(BUILD_DIR)/card42-emrtd.conf
 EMRTD_CONF_RELEASE  := $(BUILD_DIR)/card42-emrtd-release.conf
+USIM_CONF           := $(BUILD_DIR)/card42-usim.conf
+USIM_CONF_RELEASE   := $(BUILD_DIR)/card42-usim-release.conf
 
 # --- Raw converter output directories ---------------------------------------
 COMMON_RAW         := $(OUT_DIR)/release/card42common/card42/common/javacard
@@ -54,6 +63,8 @@ EMV_RAW            := $(OUT_DIR)/release/card42/emv/javacard
 EMV_RAW_DEBUG      := $(OUT_DIR)/debug/card42/emv/javacard
 EMRTD_RAW          := $(OUT_DIR)/release/card42/emrtd/javacard
 EMRTD_RAW_DEBUG    := $(OUT_DIR)/debug/card42/emrtd/javacard
+USIM_RAW           := $(OUT_DIR)/release/card42/usim/javacard
+USIM_RAW_DEBUG     := $(OUT_DIR)/debug/card42/usim/javacard
 
 # --- Generated target profiles --------------------------------------------
 # Rewritten only when the target capability values change, so switching
@@ -154,6 +165,20 @@ $(EMRTD_CONF) $(EMRTD_CONF_RELEASE): Makefile $(CONFIG_FILES)
 	  '$(EMRTD_PACKAGE_NAME)' \
 	  '$(EMRTD_PACKAGE_AID) 1.0' | sed '/^$$/d' > $@
 
+$(USIM_CONF) $(USIM_CONF_RELEASE): Makefile $(CONFIG_FILES)
+	@mkdir -p $(BUILD_DIR)
+	@if [ "$@" = "$(USIM_CONF)" ]; then m=debug; d=-debug; else m=release; d=; fi; \
+	printf '%s\n' \
+	  '-classdir card/usim/bin' \
+	  "-exportpath $(abspath $(GPAPI)/exports23):$(abspath $(OUT_DIR))/$$m/card42common" \
+	  '-applet $(USIM_AID) $(USIM_CLASS)' \
+	  '-out CAP EXP JCA' \
+	  "-d out/$$m" \
+	  "$$d" \
+	  '-target $(JC_TARGET)' \
+	  '$(USIM_PACKAGE_NAME)' \
+	  '$(USIM_PACKAGE_AID) $(USIM_PACKAGE_VERSION)' | sed '/^$$/d' > $@
+
 # --- Compile (once per module) ----------------------------------------------
 $(COMMON_STAMP): $(CARD_COMMON_SRC)
 	@mkdir -p $(COMMON_BIN)
@@ -180,6 +205,14 @@ $(EMRTD_STAMP): $(CARD_EMRTD_SRC) $(COMMON_STAMP)
 	    $(CARD_EMRTD_SRC) || exit 1; \
 	  touch $@; \
 	fi
+
+$(USIM_STAMP): $(CARD_USIM_SRC) $(COMMON_STAMP)
+	@mkdir -p $(USIM_BIN)
+	$(JAVAC) -g -d $(USIM_BIN) \
+	  -cp $(JC_TOOLS_LIB)/api_classic-$(JC_API_VERSION).jar:$(GPAPI)/gpapi-globalplatform.jar:$(COMMON_BIN) \
+	  --release $(JAVAC_RELEASE) -Xlint:-options -encoding UTF-8 \
+	  $(CARD_USIM_SRC)
+	@touch $@
 
 # --- Convert + flatten ------------------------------------------------------
 # Grouped targets: the recipe runs once and produces both the CAP and its .exp.
@@ -229,23 +262,38 @@ $(EMRTD_CAP_DEBUG) $(EMRTD_EXP_DEBUG) &: $(EMRTD_STAMP) $(COMMON_CAP_DEBUG) $(EM
 	  cp $(EMRTD_RAW_DEBUG)/emrtd.exp $(EMRTD_EXP_DEBUG); \
 	fi
 
-# --- Aggregates -------------------------------------------------------------
-.PHONY: card card-common card-emv card-emrtd cap classes convert verify
+$(USIM_CAP) $(USIM_EXP) &: $(USIM_STAMP) $(COMMON_CAP) $(USIM_CONF_RELEASE)
+	@mkdir -p $(DELIVERABLES)
+	rm -rf $(OUT_DIR)/release/card42/usim
+	cd $(BUILD_DIR) && JAVA_HOME="$(JAVA_HOME)" $(CONVERTER) -config card42-usim-release.conf
+	cp $(USIM_RAW)/usim.cap $(USIM_CAP)
+	cp $(USIM_RAW)/usim.exp $(USIM_EXP)
 
-# card-common/card-emv/card-emrtd build both variants of one module; `card`
-# builds all three (and thus the two full sets).
-card: card-common card-emv card-emrtd
+$(USIM_CAP_DEBUG) $(USIM_EXP_DEBUG) &: $(USIM_STAMP) $(COMMON_CAP_DEBUG) $(USIM_CONF)
+	@mkdir -p $(DELIVERABLES)
+	rm -rf $(OUT_DIR)/debug/card42/usim
+	cd $(BUILD_DIR) && JAVA_HOME="$(JAVA_HOME)" $(CONVERTER) -config card42-usim.conf
+	cp $(USIM_RAW_DEBUG)/usim.cap $(USIM_CAP_DEBUG)
+	cp $(USIM_RAW_DEBUG)/usim.exp $(USIM_EXP_DEBUG)
+
+# --- Aggregates -------------------------------------------------------------
+.PHONY: card card-common card-emv card-emrtd card-usim cap classes convert verify
+
+# card-common/card-emv/card-emrtd/card-usim build both variants of one module;
+# `card` builds all four (and thus the two full sets).
+card: card-common card-emv card-emrtd card-usim
 card-common: $(COMMON_CAP) $(COMMON_CAP_DEBUG)
 card-emv: $(EMV_CAP) $(EMV_CAP_DEBUG)
 card-emrtd: $(EMRTD_CAP) $(EMRTD_CAP_DEBUG)
+card-usim: $(USIM_CAP) $(USIM_CAP_DEBUG)
 cap: card
 classes: card
 convert: card
 
 # Verify every export file (release + debug; the .exp content is identical).
 verify: card
-	@for exp in $(COMMON_EXP) $(EMV_EXP) $(EMRTD_EXP) \
-	            $(COMMON_EXP_DEBUG) $(EMV_EXP_DEBUG) $(EMRTD_EXP_DEBUG); do \
+	@for exp in $(COMMON_EXP) $(EMV_EXP) $(EMRTD_EXP) $(USIM_EXP) \
+	            $(COMMON_EXP_DEBUG) $(EMV_EXP_DEBUG) $(EMRTD_EXP_DEBUG) $(USIM_EXP_DEBUG); do \
 	  if [ -f "$$exp" ]; then \
 	    JAVA_HOME="$(JAVA_HOME)" $(VERIFYEXP) $(abspath $$exp) || exit 1; \
 	  fi; \

@@ -1,0 +1,18 @@
+# card42 USIM sample personalization with PIN1/PIN2 omitted (public test values only).
+#
+# Omitting @pin1/@pin2 disables those Pins (TS 102 221 §9.5.2).  This profile
+# exists for PC/SC hosts such as srsue 25.10 whose pcsc_usim is compiled with
+# CHECK_SIM_PIN=0 and therefore cannot VERIFY PIN1 before reading EF.IMSI.
+# It is a test-only profile; production cards keep PIN1/PIN2 enabled.
+#
+# PLMN 999/70, Milenage values from 3GPP TS 35.208 Set 1.
+
+@instance A0000000871002FFFFFFFF89FFFFFF
+@imsi 999700000000001
+@iccid 89997000000000000010
+@k 465b5ce8b199b49faa5f0a2ee238a6bc
+@op cdc202d5123e20f62b6d676ac72cb318
+@adm 12345678
+@sqn 000000000000
+@spn card42 USIM
+@mnc-len 2

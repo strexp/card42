@@ -42,11 +42,12 @@ final class AllocationCensusTest {
      * 2026-10-22 LDS2 extended-Le READ RECORD support adds the two persistent
      * 1 KB record/envelope buffers in {@code EmrtdScratch} (only allocated for
      * an LDS2 role); see docs/specs/common/risks.md §2 and docs/specs/emrtd/
-     * emrtd.md §11.
+     * emrtd.md §11.  The standalone USIM phase-0 module has its own
+     * install-time scratch budget; see docs/specs/common/risks.md §2.
      */
-    private static final int NEW_CEILING = 253;
+    private static final int NEW_CEILING = 307;
     /** Ceiling of card-side transient-buffer allocations. */
-    private static final int TRANSIENT_CEILING = 47;
+    private static final int TRANSIENT_CEILING = 52;
     /**
      * Ceiling of platform allocations that are not spelled {@code new} in the
      * source ({@code KeyBuilder.buildKey}, {@code Cipher.getInstance}, ...).
@@ -58,7 +59,7 @@ final class AllocationCensusTest {
      * package-shared RetailMac; the simulator target never allocates them
      * because {@code CARD_TARGET=jcsl} sets {@code DES_MAC_ALG3_NATIVE=false}.
      */
-    private static final int PLATFORM_CEILING = 62;
+    private static final int PLATFORM_CEILING = 64;
 
     private static final Pattern NEW = Pattern.compile("\\bnew\\b");
     private static final Pattern TRANSIENT =

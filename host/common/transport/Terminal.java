@@ -89,7 +89,9 @@ public class Terminal {
     /** The command with Le replaced by (or appended as) {@code le}. */
     private static CommandAPDU withLe(CommandAPDU command, int le) {
         byte[] bytes = command.getBytes();
-        if (command.getNe() >= 0) {
+        if (command.getNe() > 0) {
+            // Only an actual Le field may be replaced: CommandAPDU(ne=0) is a
+            // case-1 APDU without Le, so the last byte would be P2, not Le.
             bytes[bytes.length - 1] = (byte) le;
             return new CommandAPDU(bytes);
         }

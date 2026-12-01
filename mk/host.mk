@@ -10,17 +10,21 @@ JAR_EMV          := $(DELIVERABLES)/card42-emv.jar
 JAR_EMRTD        := $(DELIVERABLES)/card42-emrtd.jar
 JAR_EMV_CLI      := $(DELIVERABLES)/card42-emv-cli.jar
 JAR_EMRTD_CLI    := $(DELIVERABLES)/card42-emrtd-cli.jar
+JAR_USIM         := $(DELIVERABLES)/card42-usim.jar
+JAR_USIM_CLI     := $(DELIVERABLES)/card42-usim-cli.jar
 
-.PHONY: jar host host-common host-emv host-emrtd host-emv-cli host-emrtd-cli
+.PHONY: jar host host-common host-emv host-emrtd host-emv-cli host-emrtd-cli host-usim host-usim-cli
 
 jar: host
-host: host-common host-emv host-emrtd host-emv-cli host-emrtd-cli
+host: host-common host-emv host-emrtd host-emv-cli host-emrtd-cli host-usim host-usim-cli
 
 host-common: $(JAR_COMMON)
 host-emv: $(JAR_EMV)
 host-emrtd: $(JAR_EMRTD)
 host-emv-cli: $(JAR_EMV_CLI)
 host-emrtd-cli: $(JAR_EMRTD_CLI)
+host-usim: $(JAR_USIM)
+host-usim-cli: $(JAR_USIM_CLI)
 
 $(HOST_COMMON_STAMP): $(HOST_COMMON_SRC)
 	@rm -rf $(HOST_COMMON_CLASSES)
@@ -92,6 +96,32 @@ $(JAR_EMRTD_CLI): $(HOST_EMRTD_CLI_STAMP)
 	    '$(EMRTD_MAIN_CLASS)' > $(BUILD_DIR)/emrtd-cli.mf; \
 	  $(JAR) cfm $@ $(BUILD_DIR)/emrtd-cli.mf -C $(HOST_EMRTD_CLI_CLASSES) .; \
 	fi
+
+# USIM library / CLI.
+$(HOST_USIM_LIB_STAMP): $(HOST_USIM_LIB_SRC) $(HOST_COMMON_STAMP)
+	@rm -rf $(HOST_USIM_LIB_CLASSES)
+	@mkdir -p $(HOST_USIM_LIB_CLASSES)
+	$(JAVAC) -cp $(HOST_COMMON_CLASSES) -d $(HOST_USIM_LIB_CLASSES) $(HOST_USIM_LIB_SRC)
+	@touch $@
+
+$(JAR_USIM): $(HOST_USIM_LIB_STAMP)
+	@mkdir -p $(dir $@)
+	@printf 'Manifest-Version: 1.0\nAutomatic-Module-Name: card42.host.usim\nClass-Path: card42-common.jar\n\n' \
+	  > $(BUILD_DIR)/usim.mf
+	$(JAR) cfm $@ $(BUILD_DIR)/usim.mf -C $(HOST_USIM_LIB_CLASSES) .
+
+$(HOST_USIM_CLI_STAMP): $(HOST_USIM_CLI_SRC) $(HOST_USIM_LIB_STAMP)
+	@rm -rf $(HOST_USIM_CLI_CLASSES)
+	@mkdir -p $(HOST_USIM_CLI_CLASSES)
+	$(JAVAC) -cp $(HOST_COMMON_CLASSES):$(HOST_USIM_LIB_CLASSES) \
+	  -d $(HOST_USIM_CLI_CLASSES) $(HOST_USIM_CLI_SRC)
+	@touch $@
+
+$(JAR_USIM_CLI): $(HOST_USIM_CLI_STAMP)
+	@mkdir -p $(dir $@)
+	@printf 'Manifest-Version: 1.0\nAutomatic-Module-Name: card42.host.usim.cli\nMain-Class: %s\nClass-Path: card42-common.jar card42-usim.jar\n\n' \
+	  '$(USIM_MAIN_CLASS)' > $(BUILD_DIR)/usim-cli.mf
+	$(JAR) cfm $@ $(BUILD_DIR)/usim-cli.mf -C $(HOST_USIM_CLI_CLASSES) .
 
 # Host sources compiled together with the integration suites (also the class
 # path the perso exporters run from).

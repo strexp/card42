@@ -27,6 +27,7 @@ public final class UnitTests {
             CommonSuites.runAll();
             EmvSuites.run();
             EmrtdSuites.run();
+            UsimSuites.run();
         } else if ("common".equals(mode)) {
             CommonSuites.runAll();
         } else if ("emv".equals(mode)) {
@@ -35,8 +36,11 @@ public final class UnitTests {
         } else if ("emrtd".equals(mode)) {
             CommonSuites.runGuards();
             EmrtdSuites.run();
+        } else if ("usim".equals(mode)) {
+            CommonSuites.runGuards();
+            UsimSuites.run();
         } else {
-            System.out.println("usage: UnitTests [all|common|emv|emrtd]");
+            System.out.println("usage: UnitTests [all|common|emv|emrtd|usim]");
             System.exit(2);
         }
 

@@ -13,7 +13,7 @@
 # `find card` glob fails with ~32 javac errors, so the compilable subset is
 # listed here, grouped by module and package.
 
-.PHONY: test-unit test-unit-common test-unit-emv test-unit-emrtd
+.PHONY: test-unit test-unit-common test-unit-emv test-unit-emrtd test-unit-usim
 
 UNIT_DIR      := $(BUILD_DIR)/unit
 UNIT_STUBS    := $(UNIT_DIR)/stubs
@@ -26,6 +26,7 @@ UNIT_STUB_SRC := $(wildcard test/common/stubs/javacard/framework/*.java) \
                  $(wildcard test/common/stubs/javacardx/crypto/*.java)
 UNIT_SRC      := $(shell find test/emv/unit -name '*.java') \
                  $(shell find test/emrtd/unit -name '*.java') \
+                 $(shell find test/usim/unit -name '*.java') \
                  $(shell find test/common -name '*.java')
 
 UNIT_CARD_SRC := \
@@ -82,9 +83,13 @@ UNIT_CARD_SRC := \
   $(CARD_EMRTD_DIR)/perso/lds1/LdsPerso.java \
   $(CARD_EMRTD_DIR)/ta/TaContext.java \
   $(CARD_EMRTD_DIR)/ta/TaKeys.java $(CARD_EMRTD_DIR)/ta/TaTrustStore.java \
-  $(CARD_EMRTD_DIR)/constants/EmrtdTags.java
+  $(CARD_EMRTD_DIR)/constants/EmrtdTags.java \
+  \
+  $(CARD_USIM_DIR)/auth/Milenage.java $(CARD_USIM_DIR)/auth/UsimKeys.java \
+  $(CARD_USIM_DIR)/fs/UsimFile.java $(CARD_USIM_DIR)/fs/UsimFileSystem.java \
+  $(CARD_USIM_DIR)/perso/UsimPerso.java $(CARD_USIM_DIR)/constants/UsimTags.java
 
-UNIT_HOST_SRC := $(HOST_COMMON_SRC) $(HOST_EMV_SRC) $(HOST_EMRTD_SRC)
+UNIT_HOST_SRC := $(HOST_COMMON_SRC) $(HOST_EMV_SRC) $(HOST_EMRTD_SRC) $(HOST_USIM_SRC)
 
 # The applet implements org.globalplatform.Personalization (GP API 1.6), so the
 # GP API jar links the command-level card tests in the pure-JVM unit build.
@@ -117,3 +122,6 @@ test-unit-emv: $(UNIT_CLASS_STAMP)
 
 test-unit-emrtd: $(UNIT_CLASS_STAMP)
 	$(UNIT_RUN) emrtd
+
+test-unit-usim: $(UNIT_CLASS_STAMP)
+	$(UNIT_RUN) usim

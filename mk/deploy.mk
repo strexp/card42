@@ -16,11 +16,11 @@
 # auto-installed) so instance AIDs match the deploy plans exactly; `--create`
 # cannot infer the package from the applet AID, so it is passed explicitly.
 
-.PHONY: sim-emv-install sim-emrtd-install sim-both-install \
+.PHONY: sim-emv-install sim-emrtd-install sim-both-install sim-usim-install \
         sim-emv-perso sim-emrtd-perso sim-both-perso \
-        card-emv-install card-emrtd-install card-both-install \
-        card-emv-perso card-emrtd-perso card-both-perso \
-        card-uninstall card-keychange perso-emrtd-emit
+        card-emv-install card-emrtd-install card-both-install card-usim-install \
+        card-emv-perso card-emrtd-perso card-both-perso card-usim-perso \
+        sim-usim-perso card-uninstall card-keychange perso-emrtd-emit
 
 # Regenerates the AA-algorithm sample variants (perso/emrtd/sample-<aa>.perso,
 # aa = sha1 | sha256 | ecdsa; EMRTD_PERSO_SCRIPT defaults to sample-sha256).
@@ -58,6 +58,16 @@ sim-both-install: sim-wait card
 	  EMRTD_AID=$(EMRTD_LDS1_AID) EMRTD_PRIVS=$(EMRTD_LDS1_PRIVS) \
 	  $(GP_SH) create $(DEPLOY_BOTH_CONF)
 
+# Standalone USIM phase-0 skeleton.  The fixed test ICCID and public MILENAGE
+# vectors need no personalization step.
+sim-usim-install: sim-wait card-usim
+	@GP_JAVA="$(JAVA)" GP_JAR="$(GP_JAR)" GP_TRANSPORT="$(GP_SIM)" \
+	  $(GP_SH) load $(COMMON_CAP_SEL) $(USIM_CAP_SEL)
+	@GP_JAVA="$(JAVA)" GP_JAR="$(GP_JAR)" GP_TRANSPORT="$(GP_SIM)" \
+	  EMV_PACKAGE=$(USIM_PACKAGE_AID_HEX) \
+	  CARD_RESET_AID=$(USIM_INSTANCE_AID) CARD_RESET_PRIVS=$(USIM_PRIVS) \
+	  $(GP_SH) create $(DEPLOY_USIM_CONF)
+
 # --- Real card: install (load + create) -------------------------------------
 # `card-emv-install GP_PERSONALIZE=1` additionally sends INSTALL [for
 # personalization] to every instance.
@@ -92,6 +102,21 @@ card-both-install: card
 	  EMRTD_AID=$(EMRTD_LDS1_AID) EMRTD_PRIVS=$(EMRTD_LDS1_PRIVS) \
 	  $(GP_SH) create $(DEPLOY_BOTH_CONF)
 
+# Writes the real card.  Run only after explicit confirmation; this target does
+# not delete the existing EMV/eMRTD instances or change their CardReset role.
+card-usim-install: card-usim
+	@if [ "$(USIM_LOAD_COMMON)" = "1" ]; then \
+	  GP_JAVA="$(JAVA)" GP_JAR="$(GP_JAR)" GP_TRANSPORT="$(GP_ARGS)" \
+	    $(GP_SH) load $(abspath $(COMMON_CAP_SEL)) $(abspath $(USIM_CAP_SEL)); \
+	else \
+	  GP_JAVA="$(JAVA)" GP_JAR="$(GP_JAR)" GP_TRANSPORT="$(GP_ARGS)" \
+	    $(GP_SH) load $(abspath $(USIM_CAP_SEL)); \
+	fi
+	@GP_JAVA="$(JAVA)" GP_JAR="$(GP_JAR)" GP_TRANSPORT="$(GP_ARGS)" \
+	  EMV_PACKAGE=$(USIM_PACKAGE_AID_HEX) \
+	  CARD_RESET_AID=$(USIM_INSTANCE_AID) CARD_RESET_PRIVS=$(USIM_PRIVS) \
+	  $(GP_SH) create $(DEPLOY_USIM_CONF)
+
 # --- Personalization (STORE DATA) -------------------------------------------
 # The EMV exporter is the CLI's `perso export`; the eMRTD exporter is
 # EmrtdPersoExporter.  Both print "aid hex" lines consumed by scripts/perso.sh.
@@ -124,6 +149,17 @@ card-emrtd-perso: $(HOST_STAMP)
 	    -script=$(abspath $(EMRTD_PERSO_SCRIPT))
 
 card-both-perso: card-emv-perso card-emrtd-perso
+
+# --- USIM personalization ---------------------------------------------------
+sim-usim-perso: $(HOST_STAMP)
+	@GP_JAVA="$(JAVA)" GP_JAR="$(GP_JAR)" GP_SH="$(GP_SH)" GP_TRANSPORT="$(GP_SIM)" \
+	  $(PERSO_SH) $(JAVA) -cp $(HOST_CLASSES) card42.host.usim.tools.UsimPersoExporter \
+	    -script=$(abspath $(USIM_PERSO_SCRIPT))
+
+card-usim-perso: $(HOST_STAMP)
+	@GP_JAVA="$(JAVA)" GP_JAR="$(GP_JAR)" GP_SH="$(GP_SH)" GP_TRANSPORT="$(GP_ARGS)" \
+	  $(PERSO_SH) $(JAVA) -cp $(HOST_CLASSES) card42.host.usim.tools.UsimPersoExporter \
+	    -script=$(abspath $(USIM_PERSO_SCRIPT))
 
 # --- Card housekeeping ------------------------------------------------------
 # Removes the deployed applets and business packages (destructive).  Java Card

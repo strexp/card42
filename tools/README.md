@@ -29,6 +29,10 @@ grepped during development.
 | EMV CPS | v1.1 | Historical comparison only (pre-AES) | EMVCo archive |
 | ICAO Doc 9303 | Parts 3, 9, 10, 11, 12 | eMRTD LDS1/LDS2, BAC, secure messaging, PA/AA, PACE | ICAO e-publications (free); expected as `9303_p{3,9,10,11,12}_cons_en.pdf` in this directory |
 | BSI TR-03110 | Parts 1–4, v2.2 | PACE, Chip Authentication, EAC profiles and KDFs | BSI publications (free) |
+| ETSI TS 102 221 | **v18.3.0 (2025-10)** — USIM platform baseline | UICC file selection/FCP, transport, PIN and generic commands | ETSI publications (free); `specs-usim/ts_102221v180300p.pdf` |
+| 3GPP TS 31.102 | **v18.5.0 (2024-07)** — USIM application baseline | ADF USIM files, service table, AUTHENTICATE and subscriber state | ETSI/3GPP publications (free); `specs-usim/ts_131102v180500p.pdf` |
+| 3GPP TS 35.206–35.208 | **v18.0.0 (2024-05)** — Milenage baseline | Algorithm definition, implementors' and design-conformance test vectors | ETSI/3GPP publications (free); `specs-usim/ts_13520{6,7,8}v180000p.pdf` |
+| 3GPP TS 31.130 | j20 — API reference only, **not an on-card dependency** | `uicc.usim.*` API comparison; the current J3R180 lacks this runtime | `31130-j20.zip` (already present) |
 | GlobalPlatform Card API | v1.7.1 (contains 1.5/1.6/1.7) and v1.8 | `org.globalplatform` API jar + converter export files | GlobalPlatform specifications library (account required) |
 
 Notes:

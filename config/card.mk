@@ -13,6 +13,12 @@ GP_PERSONALIZE ?= 0
 EMRTD_LDS1_AID   ?= A0000002471001
 EMRTD_LDS1_PRIVS ?= CardReset
 
+# Standalone USIM instance: standard 3GPP AID, reset-default on the basic channel.
+USIM_INSTANCE_AID ?= A0000000871002FFFFFFFF89FFFFFF
+USIM_PRIVS        ?= CardReset
+# Set to 0 when card42.common is already loaded on the real card.
+USIM_LOAD_COMMON  ?= 1
+
 # SCP key rotation (`make card-keychange`): the new ENC/MAC/DEK keys and key
 # version for the card's key set.  The keys *in use* come from GP_ARGS / --key-*.
 CARD_NEW_ENC_KEY ?= 44444444444444444444444444444444

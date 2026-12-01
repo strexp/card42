@@ -18,6 +18,8 @@
 # deployed, personalized card to exercise the CSU card-block path.
 
 .PHONY: test-emv-sim test-emv-sim-run test-emrtd-sim test-emrtd-sim-run \
+        test-usim-sim test-usim-sim-run \
+        test-usim-card test-usim-card-run \
         test-both-sim test-emv-card test-emv-card-run \
         test-emrtd-card test-emrtd-card-run test-both-card
 
@@ -32,6 +34,7 @@ EMRTD_SUITES := EmrtdBacTest EmrtdCvcaTest EmrtdLds2IntegrationTest EmrtdLds2App
 # data groups, TA trust point) and are not part of the real-card matrix.
 EMRTD_SIM_SUITES := EmrtdLdsParsersIntegrationTest
 EMRTD_ALL_SIM_SUITES := $(EMRTD_SUITES) $(EMRTD_SIM_SUITES)
+USIM_SUITES := UsimFileSystemTest UsimAkaTest UsimPhase0Test
 
 # Both matrix: a single coexistence deployment runs the production EMV suites
 # that need only the production instances (the test instances 04/06/08 are not
@@ -87,6 +90,17 @@ test-emrtd-sim-run: sim-emrtd-install sim-emrtd-perso $(HOST_STAMP)
 	esac
 	$(SIM_ENV) $(ROOT_CWD) $(RUN_SUITE) $(S)
 
+test-usim-sim: sim-usim-install sim-usim-perso $(HOST_STAMP)
+	$(SIM_ENV) $(ROOT_CWD) $(RUN_SUITE) $(USIM_SUITES)
+
+test-usim-sim-run: sim-usim-install sim-usim-perso $(HOST_STAMP)
+	@case " $(USIM_SUITES) " in \
+	  *" $(S) "*) ;; \
+	  *) echo "test-usim-sim-run: $(S) is not a USIM suite;"; \
+	     echo "choose one of: $(USIM_SUITES)"; exit 1;; \
+	esac
+	$(SIM_ENV) $(ROOT_CWD) $(RUN_SUITE) $(S)
+
 test-both-sim: sim-both-install sim-both-perso $(HOST_STAMP)
 	$(SIM_ENV) $(ROOT_CWD) $(RUN_SUITE) $(BOTH_EMV_SUITES)
 	$(SIM_ENV) $(ROOT_CWD) $(RUN_SUITE) $(EMRTD_ALL_SIM_SUITES)
@@ -113,6 +127,19 @@ test-emrtd-card-run: $(HOST_STAMP)
 	  *" $(S) "*) ;; \
 	  *) echo "test-emrtd-card-run: $(S) is not an eMRTD suite;"; \
 	     echo "choose one of: $(EMRTD_SUITES)"; exit 1;; \
+	esac
+	$(CARD_ENV) $(ROOT_CWD) $(RUN_SUITE) $(S)
+
+# Requires a prior, separately confirmed card-usim-install; never installs or
+# deletes card content itself.
+test-usim-card: $(HOST_STAMP)
+	$(CARD_ENV) $(ROOT_CWD) $(RUN_SUITE) $(USIM_SUITES)
+
+test-usim-card-run: $(HOST_STAMP)
+	@case " $(USIM_SUITES) " in \
+	  *" $(S) "*) ;; \
+	  *) echo "test-usim-card-run: $(S) is not a USIM suite;"; \
+	     echo "choose one of: $(USIM_SUITES)"; exit 1;; \
 	esac
 	$(CARD_ENV) $(ROOT_CWD) $(RUN_SUITE) $(S)
 

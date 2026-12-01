@@ -13,8 +13,9 @@
 #   EMV_PACKAGE   package AID hex for --create (required for `create`)
 #   EMRTD_PACKAGE eMRTD package AID hex; when set, a class whose AID starts with
 #                 it is created under this package (defaults to EMV_PACKAGE)
-#   EMRTD_AID     the instance AID that needs `--privs` (optional)
-#   EMRTD_PRIVS   the `--privs` value for EMRTD_AID (required when EMRTD_AID is set)
+#   CARD_RESET_AID   instance AID that needs reset-default privileges (optional)
+#   CARD_RESET_PRIVS the `--privs` value for CARD_RESET_AID (usually CardReset)
+#   EMRTD_AID/EMRTD_PRIVS legacy aliases for CARD_RESET_AID/CARD_RESET_PRIVS
 #
 # Commands:
 #   gp.sh load   <cap> [<cap> ...]
@@ -37,7 +38,9 @@ gp() {
 
 create() {
     local conf instance class pkg
-    local privs
+    local privs card_reset_aid card_reset_privs
+    card_reset_aid=${CARD_RESET_AID:-${EMRTD_AID:-}}
+    card_reset_privs=${CARD_RESET_PRIVS:-${EMRTD_PRIVS:-}}
     for conf in "$@"; do
         awk '!/^[[:space:]]*#/ && NF >= 2 { print $1, $2 }' "$conf" |
         while read -r instance class; do
@@ -46,8 +49,8 @@ create() {
                 case "$class" in "$EMRTD_PACKAGE"*) pkg=$EMRTD_PACKAGE;; esac
             fi
             privs=()
-            if [ -n "${EMRTD_AID:-}" ] && [ "$instance" = "$EMRTD_AID" ]; then
-                privs=(--privs "${EMRTD_PRIVS:?EMRTD_PRIVS is required}")
+            if [ -n "$card_reset_aid" ] && [ "$instance" = "$card_reset_aid" ]; then
+                privs=(--privs "${card_reset_privs:?CARD_RESET_PRIVS is required}")
             fi
             echo ">>> create $instance (applet $class, package $pkg)"
             gp --create "$instance" --applet "$class" --package "$pkg" \

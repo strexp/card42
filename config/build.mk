@@ -13,6 +13,7 @@ BUILD_DIR ?= build
 CARD_COMMON_DIR ?= card/common
 CARD_EMV_DIR    ?= card/emv
 CARD_EMRTD_DIR  ?= card/emrtd
+CARD_USIM_DIR   ?= card/usim
 
 # Test build switch (docs/specs/common/architecture.md §7): 1 = allow CONTACTLESS role instances
 # on the contact interface (used by the PPSE/contactless smoke test).

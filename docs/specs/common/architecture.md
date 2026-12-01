@@ -1,14 +1,16 @@
 # 架构与命令规范
 
-card42 是一套 **EMV + eMRTD** 工具链：EMV 与 eMRTD 并列，公共部分抽离为共享库。
-交付物分卡侧与主机侧，各三个模块（EMV 业务详见 [../emv/](../emv/)，
-eMRTD 详见 [../emrtd/emrtd.md](../emrtd/emrtd.md)）。
+card42 是一套 **EMV + eMRTD** 工具链，另有一个独立的 **USIM 阶段 0** 可行性模块：
+EMV 与 eMRTD 并列，公共部分抽离为共享库。交付物分卡侧与主机侧（EMV 业务详见
+[../emv/](../emv/)，eMRTD 详见 [../emrtd/emrtd.md](../emrtd/emrtd.md)，USIM 阶段 0
+见 [../usim/phase0.md](../usim/phase0.md)）。
 
 | 交付物 | 位置 | package | 产物 |
 |--------|------|---------|------|
 | 卡侧共享库（无 applet） | `card/common/` | `card42.common` | `card42-common-<target>.cap` / `.exp` |
 | EMV 卡侧 applet | `card/emv/` | `card42.emv` | `card42-emv-<target>.cap` |
 | eMRTD 卡侧 applet | `card/emrtd/` | `card42.emrtd` | `card42-emrtd-<target>.cap` |
+| USIM 阶段 0 卡侧骨架 | `card/usim/` | `card42.usim` | `card42-usim-<target>.cap` |
 | 主机共享库 | `host/common/` | `card42.host.common` | `card42-common.jar` |
 | EMV 主机库（栈 + 内核） | `host/emv/`（不含 `cli/`） | `card42.host.emv.<sub>` | `card42-emv.jar` |
 | eMRTD 主机库（栈） | `host/emrtd/`（不含 `cli/`） | `card42.host.emrtd.<sub>` | `card42-emrtd.jar` |
@@ -23,8 +25,9 @@ eMRTD 详见 [../emrtd/emrtd.md](../emrtd/emrtd.md)）。
 
 ## 1. 拓扑与 AID
 
-卡侧分三个 Java Card package（**三个 CAP**）：`card42.common`（库，无 applet）、
-`card42.emv`、`card42.emrtd`。每个卡角色是某个 applet 类的一个**实例**，靠实例 AID 区分。
+生产卡侧分三个 Java Card package（**三个 CAP**）：`card42.common`（库，无 applet）、
+`card42.emv`、`card42.emrtd`；USIM 阶段 0 追加独立的第四个 package/CAP `card42.usim`，
+不加入 both 生产部署。每个卡角色是某个 applet 类的一个**实例**，靠实例 AID 区分。
 Java Card converter 要求 CAP *applet* AID 与 package RID 相同，但 **INSTALL 时选择的实例 AID
 不受此限**（已在 jcsl 实测，见 [research-notes.md](research-notes.md)），因此 `1PAY`/`2PAY`
 与 ICAO DF name 能作为对应 package 的实例安装。
@@ -40,13 +43,14 @@ ISO 注册 RID）。package AID 为 `RID:00`（common）、`RID:01`（emv）、`
 | `card42.emv.DirectoryApplet` | `43415244420103` | `325041592E5359532E4444463031`（`2PAY.SYS.DDF01`） | PPSE |
 | `card42.emrtd.EmrtdApplet` | `43415244420201` | `A0 00 00 02 47 10 01`（ICAO LDS1 DF name） | eMRTD LDS1 |
 | `card42.emrtd.EmrtdApplet` | `43415244420201` | `A0 00 00 02 47 20 01/02/03`（LDS2 DF name） | eMRTD LDS2 Travel/Visa/Biometrics |
+| `card42.usim.UsimApplet`（阶段 0） | `43415244420301` | `A0 00 00 00 87 10 02 FF FF FF FF 89 FF FF FF`（标准 USIM AID） | 独立 USIM/MF 骨架 |
 
-- package AID：common `434152444200`（version `1.1`）、emv `434152444201`、emrtd `434152444202`（version `1.0`）。
+- package AID：common `434152444200`（version `1.1`）、emv `434152444201`、emrtd `434152444202`、usim `434152444203`（业务 package version `1.0`）。
 - `deploy/deploy-emv-test.conf` 另装模拟器/测试专用支付实例：`43415244420104`（无 DDA/PIN 与 SM
   密钥）、`43415244420106`（CDA 无 `9F37`、5 位 PIN、通用 `EXTERNAL AUTHENTICATE` 路径，AIP
   byte1 bit3=1）、`43415244420108`（CV '6' / AES-128），由 `perso/emv/sample-test.perso`
   个性化（生产实例用 `perso/emv/sample.perso`）。
-- 部署计划：`deploy.conf`（both）、`deploy-emv.conf`、`deploy-emv-test.conf`、`deploy-emrtd.conf`。
+- 部署计划：`deploy.conf`（both）、`deploy-emv.conf`、`deploy-emv-test.conf`、`deploy-emrtd.conf`；独立阶段 0 USIM 使用 `deploy-usim.conf`。
 - 拓扑 B（多 package 再拆）作为回退方案保留，当前未使用。
 
 ## 2. 结构（卡侧 applet 与主机侧模块）
@@ -89,6 +93,8 @@ card/emrtd/    card42.emrtd：applet/（EmrtdApplet / EmrtdInstallParameters）�
                TaTrustStore（CVCA 信任点、Effective Date 与授权））、
                mem/（EmrtdScratch / SmScratch / MacEngines / KdfEngines）、
                constants/（EmrtdTags）
+card/usim/     card42.usim 阶段 0：applet/（UsimApplet：USIM AID/FCP、MF/ICCID、
+               短 Le 响应与平台 probe）、auth/（Milenage）
 ```
 
 卡侧 applet 骨架：
@@ -220,7 +226,7 @@ perso/emrtd/    csca.crt/key, dsc.crt/key, lds2.crt/key, lds2-alt.crt/key,
                 （样例护照与 PA 夹具）
 ```
 
-卡侧编成三个 CAP；主机侧只用 JDK 编译，业务模块各分「库（不含 `cli/`）+ CLI」并打包为五个
+生产卡侧编成三个 CAP，USIM 阶段 0 另有一个独立 CAP；主机侧只用 JDK 编译，业务模块各分「库（不含 `cli/`）+ CLI」并打包为五个
 jar：`card42-common.jar` / `card42-emv.jar` / `card42-emrtd.jar` 为库，
 `card42-emv-cli.jar` / `card42-emrtd-cli.jar` 为可执行 CLI，见 [toolchain.md](toolchain.md) §2。
 
