@@ -145,7 +145,7 @@ final class EmrtdTaCardTest {
 
         byte[] challenge = (byte[]) field(TaContext.class, "challenge").get(ta);
         byte[] input = concat(idIc, challenge, caKeyHash);
-        byte[] signature = Ecdsa.sign(input, chain.terminalPrivateScalar, new SecureRandom());
+        byte[] signature = Ecdsa.signP256(input, chain.terminalPrivateScalar, new SecureRandom());
         Asserts.noThrow(() -> ExternalAuthenticate.process(applet, signature,
                         (short) 0, (short) signature.length),
                 "EXTERNAL AUTHENTICATE accepts the terminal signature");
@@ -175,7 +175,7 @@ final class EmrtdTaCardTest {
         Mse.process(applet, (byte) 0x81, (byte) 0xA4, at, (short) 0, (short) at.length);
         GetChallenge.process(applet);
         byte[] challenge = (byte[]) field(TaContext.class, "challenge").get(ta);
-        byte[] signature = Ecdsa.sign(concat(idIc, challenge, caKeyHash),
+        byte[] signature = Ecdsa.signP256(concat(idIc, challenge, caKeyHash),
                 chain.terminalPrivateScalar, new SecureRandom());
         signature[0] ^= 0x01;
         Asserts.sw((short) 0x6300, () -> ExternalAuthenticate.process(applet, signature,
@@ -392,7 +392,7 @@ final class EmrtdTaCardTest {
                 CvCertificate.OID_TA_RSA_PSS_SHA_256, mod, exp, isRef, Chat.Role.IS,
                 new byte[] { (byte) 0x03 }, "250101", "300101", noAuth);
         CvCertificate terminal = CvCertificateCodec.parse(
-                CvCertificateCodec.encode(body, Ecdsa.sign(body, dv, random)));
+                CvCertificateCodec.encode(body, Ecdsa.signP256(body, dv, random)));
         importCert(applet, terminal);
 
         byte[] idIc = filled(32, (byte) 0x11);
@@ -571,7 +571,7 @@ final class EmrtdTaCardTest {
         Mse.process(applet, (byte) 0x81, (byte) 0xA4, at, (short) 0, (short) at.length);
         GetChallenge.process(applet);
         byte[] challenge = (byte[]) field(TaContext.class, "challenge").get(ta);
-        byte[] signature = Ecdsa.sign(concat(idIc, challenge, caKeyHash),
+        byte[] signature = Ecdsa.signP256(concat(idIc, challenge, caKeyHash),
                 chain.terminalPrivateScalar, new SecureRandom());
         ExternalAuthenticate.process(applet, signature, (short) 0, (short) signature.length);
     }

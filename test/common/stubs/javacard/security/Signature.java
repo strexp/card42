@@ -19,8 +19,8 @@ import javax.crypto.spec.SecretKeySpec;
  * card-side eMRTD Active Authentication uses (SHA-1 and SHA-256), the single
  * DES MAC algorithms the card {@code RetailMac} prefers
  * ({@code ALG_DES_MAC8_ISO9797_M2} and {@code ALG_DES_MAC8_NOPAD}) and the
- * P-256 ECDSA plain-format verification the card-side Terminal Authentication
- * uses.  Setting the system property {@code card42.desmac.software} makes the
+ * P-256/P-384 ECDSA plain-format verification the card-side Terminal
+ * Authentication and Active Authentication use.  Setting the system property {@code card42.desmac.software} makes the
  * DES MAC algorithms report {@code NO_SUCH_ALGORITHM} so the unit tests can also
  * drive the manual fallback path with the same card source.
  */
@@ -36,6 +36,8 @@ public class Signature {
     public static final byte ALG_DES_MAC8_ISO9797_M2 = (byte) 11;
     public static final byte ALG_DES_MAC8_ISO9797_1_M2_ALG3 = (byte) 12;
     public static final byte ALG_ECDSA_SHA_256 = (byte) 33;
+    /** Card-side ECDSA P-384 with SHA-384 (AA profile). */
+    public static final byte ALG_ECDSA_SHA_384 = (byte) 34;
     /** Card-side RSA-PSS with SHA-256 (Terminal Authentication RSA profile). */
     public static final byte ALG_RSA_SHA_256_PKCS1_PSS = (byte) 21;
 
@@ -87,9 +89,11 @@ public class Signature {
     public static Signature getInstance(byte messageDigestAlgorithm, byte cipherAlgorithm,
                                         byte paddingAlgorithm, boolean externalAccess) {
         if (cipherAlgorithm == SIG_CIPHER_ECDSA_PLAIN
-                && messageDigestAlgorithm == MessageDigest.ALG_SHA_256
-                && paddingAlgorithm == 0) {
-            Signature s = new Signature(ALG_ECDSA_SHA_256);
+                && paddingAlgorithm == 0
+                && (messageDigestAlgorithm == MessageDigest.ALG_SHA_256
+                        || messageDigestAlgorithm == MessageDigest.ALG_SHA_384)) {
+            Signature s = new Signature(messageDigestAlgorithm == MessageDigest.ALG_SHA_256
+                    ? ALG_ECDSA_SHA_256 : ALG_ECDSA_SHA_384);
             s.ecdsaPlain = true;
             return s;
         }
@@ -222,41 +226,49 @@ public class Signature {
         }
     }
 
-    /** P-256 ECDSA plain (r||s) verification, delegating to the JDK's SunEC. */
+    /** ECDSA plain (r||s) verification, delegating to the JDK's SunEC. */
     private boolean verifyEcdsaPlain(byte[] inBuff, short inOffset, short inLength,
                                      byte[] sigBuff, short sigOffset, short sigLength) {
         try {
-            byte[] w = ((ECPublicKey) key).wBytes();
+            ECPublicKey ec = (ECPublicKey) key;
+            int coordinate = (ec.getSize() + 7) / 8;
+            byte[] w = ec.wBytes();
             java.security.Signature verifier =
-                    java.security.Signature.getInstance("SHA256withECDSA");
-            verifier.initVerify(jceEcPublic(w));
+                    java.security.Signature.getInstance(ecdsaName());
+            verifier.initVerify(jceEcPublic(w, ec.curveName(), coordinate));
             if (inLength > 0) {
                 verifier.update(inBuff, inOffset, inLength);
             }
             byte[] plain = new byte[sigLength];
             System.arraycopy(sigBuff, sigOffset, plain, 0, sigLength);
-            return verifier.verify(plainToDer(plain));
+            return verifier.verify(plainToDer(plain, coordinate));
         } catch (Exception e) {
             return false;
         }
     }
 
-    /** P-256 ECDSA plain (r||s) signing, delegating to the JDK's SunEC. */
+    /** ECDSA plain (r||s) signing, delegating to the JDK's SunEC. */
     private short signEcdsaPlain(byte[] inBuff, short inOffset, short inLength,
                                  byte[] sigBuff, short sigOffset) {
         try {
+            ECPrivateKey ec = (ECPrivateKey) key;
+            int coordinate = (ec.getSize() + 7) / 8;
             java.security.Signature signer =
-                    java.security.Signature.getInstance("SHA256withECDSA");
-            signer.initSign(jceEcPrivate((ECPrivateKey) key));
+                    java.security.Signature.getInstance(ecdsaName());
+            signer.initSign(jceEcPrivate(ec));
             if (inLength > 0) {
                 signer.update(inBuff, inOffset, inLength);
             }
-            byte[] plain = derToPlain(signer.sign());
+            byte[] plain = derToPlain(signer.sign(), coordinate);
             System.arraycopy(plain, 0, sigBuff, sigOffset, plain.length);
             return (short) plain.length;
         } catch (Exception e) {
             throw new CryptoException((short) 1);
         }
+    }
+
+    private String ecdsaName() {
+        return algorithm == ALG_ECDSA_SHA_384 ? "SHA384withECDSA" : "SHA256withECDSA";
     }
 
     public short getLength() {
@@ -265,7 +277,8 @@ public class Signature {
             return 8;
         }
         if (ecdsaPlain) {
-            return 64;
+            short bits = key != null ? key.getSize() : (short) 256;
+            return (short) (2 * ((bits + 7) / 8));
         }
         return (short) (((key != null ? key.getSize() : (short) 0) + 7) / 8);
     }
@@ -292,14 +305,16 @@ public class Signature {
         return KeyFactory.getInstance("RSA").generatePublic(spec);
     }
 
-    private static java.security.PublicKey jceEcPublic(byte[] w) throws Exception {
+    private static java.security.PublicKey jceEcPublic(byte[] w, String curveName, int coordinate)
+            throws Exception {
         java.security.AlgorithmParameters params =
                 java.security.AlgorithmParameters.getInstance("EC");
-        params.init(new ECGenParameterSpec("secp256r1"));
+        params.init(new ECGenParameterSpec(curveName));
         java.security.spec.ECParameterSpec spec =
                 params.getParameterSpec(java.security.spec.ECParameterSpec.class);
-        BigInteger x = new BigInteger(1, Arrays.copyOfRange(w, 1, 33));
-        BigInteger y = new BigInteger(1, Arrays.copyOfRange(w, 33, 65));
+        BigInteger x = new BigInteger(1, Arrays.copyOfRange(w, 1, 1 + coordinate));
+        BigInteger y = new BigInteger(1, Arrays.copyOfRange(w, 1 + coordinate,
+                1 + 2 * coordinate));
         return KeyFactory.getInstance("EC")
                 .generatePublic(new ECPublicKeySpec(new ECPoint(x, y), spec));
     }
@@ -307,7 +322,7 @@ public class Signature {
     private static java.security.PrivateKey jceEcPrivate(ECPrivateKey key) throws Exception {
         java.security.AlgorithmParameters params =
                 java.security.AlgorithmParameters.getInstance("EC");
-        params.init(new ECGenParameterSpec("secp256r1"));
+        params.init(new ECGenParameterSpec(key.curveName()));
         java.security.spec.ECParameterSpec spec =
                 params.getParameterSpec(java.security.spec.ECParameterSpec.class);
         return KeyFactory.getInstance("EC").generatePrivate(
@@ -315,8 +330,8 @@ public class Signature {
                         new BigInteger(1, key.scalarBytes()), spec));
     }
 
-    /** X9.62 DER ECDSA signature to the TR-03111 plain (r||s) 64-byte form. */
-    private static byte[] derToPlain(byte[] der) {
+    /** X9.62 DER ECDSA signature to the TR-03111 plain (r||s) form. */
+    private static byte[] derToPlain(byte[] der, int coordinate) {
         if (der.length < 8 || (der[0] & 0xFF) != 0x30) {
             throw new CryptoException((short) 1);
         }
@@ -342,30 +357,31 @@ public class Signature {
         p++;
         int sLen = der[p++] & 0xFF;
         int sOff = p;
-        byte[] out = new byte[64];
-        copyInt(der, rOff, rLen, out, 0);
-        copyInt(der, sOff, sLen, out, 32);
+        byte[] out = new byte[2 * coordinate];
+        copyInt(der, rOff, rLen, out, 0, coordinate);
+        copyInt(der, sOff, sLen, out, coordinate, coordinate);
         return out;
     }
 
-    private static void copyInt(byte[] src, int off, int len, byte[] out, int outOff) {
+    private static void copyInt(byte[] src, int off, int len, byte[] out, int outOff,
+                                int coordinate) {
         while (len > 1 && src[off] == 0) {
             off++;
             len--;
         }
-        if (len > 32) {
+        if (len > coordinate) {
             throw new CryptoException((short) 1);
         }
-        System.arraycopy(src, off, out, outOff + 32 - len, len);
+        System.arraycopy(src, off, out, outOff + coordinate - len, len);
     }
 
     /** TR-03111 plain (r||s) to X9.62 DER, for the JDK verifier. */
-    private static byte[] plainToDer(byte[] plain) {
-        if (plain.length != 64) {
+    private static byte[] plainToDer(byte[] plain, int coordinate) {
+        if (plain.length != 2 * coordinate) {
             throw new CryptoException((short) 1);
         }
-        byte[] r = derInteger(plain, 0);
-        byte[] s = derInteger(plain, 32);
+        byte[] r = derInteger(plain, 0, coordinate);
+        byte[] s = derInteger(plain, coordinate, coordinate);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         out.write(0x30);
         writeLength(out, r.length + s.length);
@@ -374,9 +390,9 @@ public class Signature {
         return out.toByteArray();
     }
 
-    private static byte[] derInteger(byte[] value, int off) {
+    private static byte[] derInteger(byte[] value, int off, int coordinate) {
         int start = off;
-        int len = 32;
+        int len = coordinate;
         while (len > 1 && value[start] == 0) {
             start++;
             len--;

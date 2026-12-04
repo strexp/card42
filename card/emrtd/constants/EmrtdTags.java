@@ -78,7 +78,8 @@ public final class EmrtdTags {
     /**
      * AA signature algorithm (project DGI FF0A): 1 octet, 0x01 = RSA ISO/IEC
      * 9796-2 + SHA-1 (trailer option 1), 0x02 = + SHA-256 (option 2),
-     * 0x03 = ECDSA-SHA-256 (P-256, plain r||s) (ICAO Doc 9303-11 §6.1.2).
+     * 0x03 = ECDSA P-256 + SHA-256, 0x04 = ECDSA P-384 + SHA-384
+     * (plain r||s) (ICAO Doc 9303-11 §6.1.2).
      */
     public static final short DGI_AA_ALGORITHM = (short) 0xFF0A;
     /**
@@ -89,7 +90,7 @@ public final class EmrtdTags {
     public static final short DGI_TA_TRUST_POINT_RSA = (short) 0xFF0B;
     /** Secondary RSA CVCA trust point (project DGI FF0C), same layout as FF0B. */
     public static final short DGI_TA_TRUST_POINT_RSA_2 = (short) 0xFF0C;
-    /** ECDSA AA private scalar (project DGI FF0D), 32 bytes (P-256). */
+    /** ECDSA AA private scalar (project DGI FF0D): 32 bytes (P-256) or 48 bytes (P-384). */
     public static final short DGI_AA_EC_KEY = (short) 0xFF0D;
     /** Chip Authentication static P-256 private scalar (32 bytes). */
     public static final short DGI_CA_KEY = (short) 0xFF03;

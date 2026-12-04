@@ -165,7 +165,7 @@ target）。加 `TEST_CONTACTLESS=1` 走非接触流（经 PPSE）。
 `make test-emrtd-sim`：`sim-emrtd-install` + `sim-emrtd-perso`（加载 `card42-common` +
 `card42-emrtd`，创建 `A0000002471001` 与 LDS2 DF，用 `EmrtdPersoExporter
 -script=$(EMRTD_PERSO_SCRIPT)` 把 `perso/emrtd/sample-sha256.perso`
-（默认；可换 `sample-sha1.perso`/`sample-ecdsa.perso`）的 DGI 序列经 GPPro `--store-data`
+（默认；可换 `sample-sha1.perso`/`sample-ecdsa256.perso`/`sample-ecdsa384.perso`）的 DGI 序列经 GPPro `--store-data`
 个性化样例护照），再跑 `EMRTD_SUITES`；这些 suite 从仓库根读取 PA 的 CSCA 夹具
 `perso/emrtd/csca.crt`。
 

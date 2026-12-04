@@ -60,16 +60,16 @@ final class EmrtdTaTest {
         BigInteger d = P256.randomScalar(random);
         byte[] w = P256.encode(P256.scalarMult(d, P256.generator()));
         byte[] message = "terminal authentication".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
-        byte[] signature = Ecdsa.sign(message, d, random);
+        byte[] signature = Ecdsa.signP256(message, d, random);
         Asserts.eq(64, signature.length, "ECDSA plain signature is 64 bytes");
-        Asserts.check(Ecdsa.verify(message, w, signature), "ECDSA sign/verify round-trip");
+        Asserts.check(Ecdsa.verifyP256(message, w, signature), "ECDSA sign/verify round-trip");
         byte[] tamperedMessage = message.clone();
         tamperedMessage[0] ^= 0x01;
-        Asserts.check(!Ecdsa.verify(tamperedMessage, w, signature),
+        Asserts.check(!Ecdsa.verifyP256(tamperedMessage, w, signature),
                 "ECDSA rejects a tampered message");
         byte[] tamperedSignature = signature.clone();
         tamperedSignature[0] ^= 0x01;
-        Asserts.check(!Ecdsa.verify(message, w, tamperedSignature),
+        Asserts.check(!Ecdsa.verifyP256(message, w, tamperedSignature),
                 "ECDSA rejects a tampered signature");
     }
 
@@ -79,7 +79,7 @@ final class EmrtdTaTest {
         BigInteger d = P256.randomScalar(random);
         byte[] w = P256.encode(P256.scalarMult(d, P256.generator()));
         byte[] message = "cross check".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
-        byte[] plain = Ecdsa.sign(message, d, random);
+        byte[] plain = Ecdsa.signP256(message, d, random);
 
         Signature verifier = Signature.getInstance("SHA256withECDSA");
         verifier.initVerify(jcePublicKey(w));
@@ -104,7 +104,7 @@ final class EmrtdTaTest {
                 "terminal public key round-trips");
         Asserts.check(Arrays.equals(chain.terminal.body(), parsed.body()),
                 "body TLV is byte-identical");
-        Asserts.check(Ecdsa.verify(parsed.body(), chain.dv.ecPublicKey(), parsed.signature()),
+        Asserts.check(Ecdsa.verifyP256(parsed.body(), chain.dv.ecPublicKey(), parsed.signature()),
                 "IS certificate is signed by the DV key");
     }
 
@@ -160,7 +160,7 @@ final class EmrtdTaTest {
                 CvCertificate.OID_TA_RSA_PSS_SHA_256, mod, exp, isRef, Chat.Role.IS,
                 new byte[] { (byte) 0x03 }, "250101", "300101", noAuth);
         CvCertificate terminal = CvCertificateCodec.parse(
-                CvCertificateCodec.encode(body, Ecdsa.sign(body, dv, random)));
+                CvCertificateCodec.encode(body, Ecdsa.signP256(body, dv, random)));
 
         CvCertificate parsed = CvCertificateCodec.parse(terminal.encoded());
         Asserts.check(parsed.isRsa(), "RSA terminal certificate parses as RSA");
@@ -207,7 +207,7 @@ final class EmrtdTaTest {
                 CvCertificate.OID_TA_RSA_PSS_SHA_256, mod, exp, dvRef, Chat.Role.DV_DOMESTIC,
                 new byte[] { (byte) 0x03 }, "250101", "300101", noAuth);
         CvCertificate dvCert = CvCertificateCodec.parse(
-                CvCertificateCodec.encode(dvBody, Ecdsa.sign(dvBody, cvca, random)));
+                CvCertificateCodec.encode(dvBody, Ecdsa.signP256(dvBody, cvca, random)));
         // The terminal certificate has an EC key and is signed by the RSA DV (RSA-PSS).
         byte[] termBody = CvCertificateCodec.encodeBody(0, dvRef,
                 CvCertificate.OID_TA_ECDSA_SHA_256, isW, isRef, Chat.Role.IS,

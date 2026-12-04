@@ -63,7 +63,7 @@ public final class PassportReport {
         }
         if (dg15 != null) {
             if (dg15.ecdsa) {
-                b.append("Active auth key : ECDSA\n");
+                b.append("Active auth key : ECDSA ").append(dg15.ecCurveName()).append('\n');
             } else {
                 b.append("Active auth key : RSA-").append(dg15.modulus.bitLength()).append('\n');
             }
@@ -125,7 +125,7 @@ public final class PassportReport {
         }
         if (dg15 != null) {
             if (dg15.ecdsa) {
-                out.put("aaKeyType", "ECDSA");
+                out.put("aaKeyType", "ECDSA-" + dg15.ecCurveName());
             } else {
                 out.put("aaModulusBits", dg15.modulus.bitLength());
             }

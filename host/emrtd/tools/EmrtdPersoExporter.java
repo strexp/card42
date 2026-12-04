@@ -44,7 +44,7 @@ import card42.host.emrtd.lds.lds2.VisaRecordBuilder;
  * Authentication with <em>both</em> an ECDSA and an RSA-PSS CVCA trust point, so
  * every mutually-compatible algorithm is present at once (docs/specs/emrtd/
  * algorithm-support.md).  Only the AA signature algorithm is mutually exclusive
- * and selected by the sample suffix ({@code -aa=sha1|sha256|ecdsa}).
+ * and selected by the sample suffix ({@code -aa=sha1|sha256|ecdsa256|ecdsa384}).
  *
  * <p>{@code main} emits {@code <AID> <hex>} lines for GPPro
  * {@code --personalize}.  With {@code -script=<path>} it personalizes the
@@ -72,7 +72,7 @@ public final class EmrtdPersoExporter {
     private static final int DGI_TA_TRUST_POINT_RSA = 0xFF0B;
     /** Terminal Authentication current date (6 octets, unpacked BCD YYMMDD). */
     private static final int DGI_TA_CURRENT_DATE = 0xFF08;
-    /** DGI FF0D: ECDSA AA private scalar (P-256). */
+    /** DGI FF0D: ECDSA AA private scalar (P-256 32 bytes / P-384 48 bytes). */
     private static final int DGI_AA_EC_KEY = 0xFF0D;
 
     /** The default sample AA algorithm. */
@@ -183,11 +183,20 @@ public final class EmrtdPersoExporter {
         return out.toByteArray();
     }
 
+    /** The supported AA sample variants, named explicitly by curve/hash family. */
+    private static void requireAaAlgorithm(String aa) {
+        if (!"sha1".equalsIgnoreCase(aa) && !"sha256".equalsIgnoreCase(aa)
+                && !"ecdsa256".equalsIgnoreCase(aa) && !"ecdsa384".equalsIgnoreCase(aa)) {
+            throw new IllegalArgumentException("unknown AA algorithm: " + aa
+                    + " (use sha1, sha256, ecdsa256 or ecdsa384)");
+        }
+    }
+
     /**
      * The built-in ICAO sample as an {@link LdsScript} text for the given AA
      * variant.  Every simultaneously-compatible algorithm is present: PACE and
      * Chip Authentication advertise 3DES and AES-128, and Terminal
-     * Authentication gets an ECDSA and an RSA-PSS CVCA trust point.
+     * Authentication gets an ECDSA P-256 and an RSA-PSS CVCA trust point.
      */
     public static String script(String aa, File portrait) throws Exception {
         return script(aa, DEFAULT_DSC, DEFAULT_DSC_KEY, portrait);
@@ -195,17 +204,19 @@ public final class EmrtdPersoExporter {
 
     public static String script(String aa, String dscPath, String dscKeyPath, File portrait)
             throws Exception {
+        requireAaAlgorithm(aa);
         X509Certificate dscCertificate = loadCertificate(dscPath);
         PrivateKey dscKey = loadPrivateKey(dscKeyPath);
         X509Certificate lds2Certificate = loadCertificate(DEFAULT_LDS2_CERT);
         PrivateKey lds2Key = loadPrivateKey(DEFAULT_LDS2_KEY);
 
         Map<Integer, byte[]> dgs = SampleData.dataGroups(portrait);
-        // AA material: RSA (SHA-1/256) or ECDSA.
+        // AA material: RSA (SHA-1/256) or ECDSA (P-256/P-384).
         byte[] aaKey = null;
         byte[] aaEcKey = null;
-        if ("ecdsa".equalsIgnoreCase(aa)) {
-            KeyPair ecAa = SampleData.generateP256Key();
+        if (SampleData.isEcdsaAa(aa)) {
+            KeyPair ecAa = "ecdsa384".equalsIgnoreCase(aa)
+                    ? SampleData.generateP384Key() : SampleData.generateP256Key();
             aaEcKey = SampleData.unsigned(((ECPrivateKey) ecAa.getPrivate()).getS());
             dgs.put(15, SampleData.dg15Ec(ecAa.getPublic().getEncoded()));
         } else {
@@ -249,8 +260,8 @@ public final class EmrtdPersoExporter {
         sb.append("#   @dg <n> <hex>                EF.DG<n> content\n");
         sb.append("#   @sod <hex>                   EF.SOD content\n");
         sb.append("#   @aa <hex>                    RSA AA private key (modLen||mod||expLen||exp)\n");
-        sb.append("#   @aa-ec <hex>                 ECDSA AA private scalar (P-256)\n");
-        sb.append("#   @aa-alg sha1|sha256|ecdsa    AA signature algorithm\n");
+        sb.append("#   @aa-ec <hex>                 ECDSA AA private scalar (P-256 32 / P-384 48 bytes)\n");
+        sb.append("#   @aa-alg sha1|sha256|ecdsa256|ecdsa384  AA signature algorithm\n");
         sb.append("#   @ca <hex>                    CA static P-256 private scalar (DGI FF03)\n");
         sb.append("#   @cardsecurity <hex>          master-file EF.CardSecurity (DGI FF05)\n");
         sb.append("#   @ta-date <YYMMDD>            ICC current date (DGI FF08)\n");
@@ -265,7 +276,7 @@ public final class EmrtdPersoExporter {
         sb.append("#\n");
         sb.append("# The EF.SOD is signed by the DSC fixture (perso/emrtd/dsc.crt + dsc.key);\n");
         sb.append("# the AA/CA keys are throwaway demo keys.  NEVER use them on a real card.\n");
-        sb.append("# Regenerate with `EmrtdPersoExporter -emit [-aa=<sha1|sha256|ecdsa>]`.\n");
+        sb.append("# Regenerate with `EmrtdPersoExporter -emit [-aa=<sha1|sha256|ecdsa256|ecdsa384>]`.\n");
         sb.append("@instance ").append(LdsScript.DEFAULT_AID).append('\n');
         sb.append("@doc ").append(SampleData.DOCUMENT_NUMBER).append('\n');
         sb.append("@dob ").append(SampleData.DATE_OF_BIRTH).append('\n');

@@ -520,8 +520,8 @@ final class EmrtdCryptoTest {
                         java.util.Arrays.copyOf(sigDirect, directLen)),
                 "AA SHA-256 direct construction verifies");
 
-        // ECDSA-SHA-256 (DGI FF0A = 3): the card signs RND.IFD directly with
-        // P-256 and returns the TR-03111 plain r||s (Doc 9303-11 §6.1.2.3).
+        // ECDSA P-256 + SHA-256 (DGI FF0A = 3): the card signs RND.IFD directly
+        // and returns the TR-03111 plain r||s (Doc 9303-11 §6.1.2.3).
         KeyPairGenerator ecGen = KeyPairGenerator.getInstance("EC");
         ecGen.initialize(new java.security.spec.ECGenParameterSpec("secp256r1"));
         KeyPair ecKp = ecGen.generateKeyPair();
@@ -529,18 +529,43 @@ final class EmrtdCryptoTest {
         byte[] scalar = unsigned(
                 ((java.security.interfaces.ECPrivateKey) ecKp.getPrivate()).getS());
         ecAa.setEcPrivateKey(scalar, (short) 0, (short) scalar.length);
-        Asserts.check(ecAa.isInitialized(), "AA ECDSA private key initialized");
+        Asserts.check(ecAa.isInitialized(), "AA ECDSA P-256 private key initialized");
         byte[] ecSig = new byte[64];
         short ecLen = ecAa.sign(challenge, (short) 0, (short) 8, ecSig, (short) 0);
-        Asserts.eq(64, ecLen, "AA ECDSA signature length");
+        Asserts.eq(64, ecLen, "AA ECDSA P-256 signature length");
         Dg15 ecDg15 = Dg15.parse(dg15(ecKp.getPublic().getEncoded()));
-        Asserts.check(ecDg15.ecdsa, "DG15 detects an EC AA key");
+        Asserts.check(ecDg15.ecdsa && ecDg15.ecCurve == Dg15.EC_P256,
+                "DG15 detects a P-256 EC AA key");
         Asserts.check(ActiveAuthentication.verifySignature(ecDg15, challenge,
                         java.util.Arrays.copyOf(ecSig, ecLen)),
-                "AA ECDSA signature verifies (plain r||s)");
+                "AA ECDSA P-256 signature verifies (plain r||s)");
         Asserts.check(!ActiveAuthentication.verifySignature(ecDg15, Hex.parse("0102030405060709"),
                         java.util.Arrays.copyOf(ecSig, ecLen)),
-                "AA ECDSA signature rejects a different challenge");
+                "AA ECDSA P-256 signature rejects a different challenge");
+
+        // ECDSA P-384 + SHA-384 (DGI FF0A = 4): same construction with a 48-byte
+        // coordinate and a 96-byte plain signature.
+        KeyPairGenerator ec384Gen = KeyPairGenerator.getInstance("EC");
+        ec384Gen.initialize(new java.security.spec.ECGenParameterSpec("secp384r1"));
+        KeyPair ec384Kp = ec384Gen.generateKeyPair();
+        AaCrypto ec384Aa = new AaCrypto((short) 2048, AaCrypto.AA_ECDSA_SHA384);
+        byte[] scalar384 = unsigned(
+                ((java.security.interfaces.ECPrivateKey) ec384Kp.getPrivate()).getS());
+        ec384Aa.setEcPrivateKey(scalar384, (short) 0, (short) scalar384.length);
+        Asserts.check(ec384Aa.isInitialized(), "AA ECDSA P-384 private key initialized");
+        byte[] ec384Sig = new byte[96];
+        short ec384Len = ec384Aa.sign(challenge, (short) 0, (short) 8, ec384Sig, (short) 0);
+        Asserts.eq(96, ec384Len, "AA ECDSA P-384 signature length");
+        Dg15 ec384Dg15 = Dg15.parse(dg15(ec384Kp.getPublic().getEncoded()));
+        Asserts.check(ec384Dg15.ecdsa && ec384Dg15.ecCurve == Dg15.EC_P384,
+                "DG15 detects a P-384 EC AA key");
+        Asserts.check(ActiveAuthentication.verifySignature(ec384Dg15, challenge,
+                        java.util.Arrays.copyOf(ec384Sig, ec384Len)),
+                "AA ECDSA P-384 signature verifies (plain r||s)");
+        Asserts.check(!ActiveAuthentication.verifySignature(ec384Dg15,
+                        Hex.parse("0102030405060709"),
+                        java.util.Arrays.copyOf(ec384Sig, ec384Len)),
+                "AA ECDSA P-384 signature rejects a different challenge");
     }
 
     /** Wraps a SubjectPublicKeyInfo in the DG15 outer tag 6F. */

@@ -89,10 +89,12 @@ TAv1 or 2 for TAv2, efCVCA FileID OPTIONAL -- MUST NOT be used for version 2 }`
 |-----------|------|------|
 | 卡侧签发：RSA-2048 + ISO/IEC 9796-2 DS1 + SHA-1 | ✅ | `EmrtdApplet` 固定 `new AaCrypto(2048, AA_SHA1)`；编码用 `Cipher.ALG_RSA_NOPAD` 手工完成 |
 | 卡侧签发：RSA ISO 9796-2 + SHA-256（option 2 trailer `0x34CC`） | ✅ | 经个性化 DGI `FF0A` 接线；示例个性化已用 SHA-256（jcsl + J3R180 实测） |
-| 卡侧签发：ECDSA-SHA-256（Doc 9303-11 §6.1.2.3） | ✅ | P-256 私钥 DGI `FF0D`，DG15 为 RFC 5480 EC SPKI，签 RND.IFD 返回 TR-03111 plain `r‖s`；jcsl + J3R180 实测（`sample-ecdsa.perso`，`EmrtdBacTest`） |
+| 卡侧签发：ECDSA P-256/SHA-256（Doc 9303-11 §6.1.2.3） | ✅ | P-256 私钥 DGI `FF0D`，DG15 为 RFC 5480 EC SPKI（secp256r1），签 RND.IFD 返回 TR-03111 plain `r‖s`；jcsl + J3R180 实测（`sample-ecdsa256.perso`，`EmrtdBacTest`） |
+| 卡侧签发：ECDSA P-384/SHA-384（Doc 9303-11 §6.1.2.3） | ✅ | P-384 私钥 DGI `FF0D`（48 字节），DG15 为 RFC 5480 EC SPKI（secp384r1），签 RND.IFD 返回 96 字节 plain `r‖s`；jcsl + J3R180 真卡实测（`sample-ecdsa384.perso`，`EmrtdBacTest`，2026-12-04） |
 | 主机校验：RSA ISO 9796-2 DS1，SHA-1 / SHA-256 / SHA-384 / SHA-512 | ✅ | `ActiveAuthentication.verifySignature`（trailer 选项 1/2） |
-| 主机校验：ECDSA-SHA-256（plain `r‖s` → DER） | ✅ | `verifyEcdsa` |
-| EF.CardAccess 宣告 `ActiveAuthenticationInfo` | ✅ | ICAO §9.2.4 仅 ECDSA AA 需要（signatureAlgorithm `0.4.0.127.0.7.1.1.4.1.3` = id-ecdsa-plain-SHA256）；`sample-ecdsa.perso` 宣告，RSA 变体不宣告 |
+| 主机校验：ECDSA P-256/SHA-256（plain `r‖s`） | ✅ | `Ecdsa.verifyP256`（自包含 P-256） |
+| 主机校验：ECDSA P-384/SHA-384（plain `r‖s`） | ✅ | `Dg15` 解析 namedCurve 后分派到 `Ecdsa.verifyP384`（自包含 P-384）；`verifyEcdsa` 仍可按 JCE 公钥/哈希名校验 |
+| EF.CardAccess 宣告 `ActiveAuthenticationInfo` | ✅ | ICAO §9.2.4 仅 ECDSA AA 需要；`ecdsa256` 变体宣告 `…4.1.3`（id-ecdsa-plain-SHA256），`ecdsa384` 变体宣告 `…4.1.4`（id-ecdsa-plain-SHA384），RSA 变体不宣告 |
 
 ### 2.5 Terminal Authentication / CVCA
 
@@ -138,9 +140,9 @@ TAv1 or 2 for TAv2, efCVCA FileID OPTIONAL -- MUST NOT be used for version 2 }`
 eMRTD 代码（release 组件）≈36 KB（`Method.cap` ≈19 KB）。
 依据见 [`../common/risks.md`](../common/risks.md) §2 与 [`../../../TODO.emrtd.md`](../../../TODO.emrtd.md)。
 
-**样例与变体**：`perso/emrtd/sample-<aa>.perso`（`aa = sha1 | sha256 | ecdsa`，默认
+**样例与变体**：`perso/emrtd/sample-<aa>.perso`（`aa = sha1 | sha256 | ecdsa256 | ecdsa384`，默认
 `sample-sha256.perso`）由 `make perso-emrtd-emit` 生成。**能同时支持的算法在每个 sample 里全开**：PACE 与
-Chip Authentication 宣告 3DES+AES-128；Terminal Authentication 同时个性化 **ECDSA 与 RSA-PSS 两个
+Chip Authentication 宣告 3DES+AES-128；Terminal Authentication 同时个性化 **ECDSA P-256 与 RSA-PSS 两个
 CVCA 信任点**（DGI `FF07` + `FF0B`，卡侧两槽并存），主机可任选其一认证。**唯一互斥轴是 AA**（卡侧
 一次只能签一种），故按后缀拆分。每个 sample 数据齐全（DG1–DG16 除保留的 DG6、LDS2 三应用多记录）。
 `EmrtdPerfTest` 计时：AA（随变体）、PACE/CA 3DES vs AES 的整段 DG2 读、TA ECDSA vs RSA-PSS；
@@ -156,13 +158,17 @@ CVCA 信任点**（DGI `FF07` + `FF0B`，卡侧两槽并存），主机可任选
    AUTHENTICATE`（v1 无响应数据），KDF 仍 SHA-1 但不做 DES parity；CA 后 SM 切 `Iso7816SmAes`。
    主机 `ChipAuth` 支持两种 profile。真卡实测（`EmrtdChipAuthAesIntegrationTest`）。
 
-### 4.2 第二期（AA ECDSA 已完成 2026-10-13；多 CA 密钥待做）
+### 4.2 第二期（AA ECDSA P-256 已完成 2026-10-13，P-384 已完成 2026-12-04；多 CA 密钥待做）
 
-4. **AA 卡侧 ECDSA-SHA-256**（Doc 9303-11 §6.1.2.3）：✅ 已实现。P-256 私钥 DGI `FF0D`、DG15 为
+4. **AA 卡侧 ECDSA P-256/SHA-256**（Doc 9303-11 §6.1.2.3）：✅ 已实现。P-256 私钥 DGI `FF0D`、DG15 为
    RFC 5480 EC SPKI、签 RND.IFD 返回 plain `r‖s`；主机改用自包含 P-256 验签（不依赖 JCE EC
-   provider）；ECDSA 变体的 EF.CardAccess 宣告 `ActiveAuthenticationInfo`。真卡 AA ≈3.3 ms/次，
+   provider）；`ecdsa256` 变体的 EF.CardAccess 宣告 `ActiveAuthenticationInfo`。真卡 AA ≈3.3 ms/次，
    RSA-2048 ≈17.9 ms/次（`EmrtdPerfTest`）。
-5. **多 CA 密钥 / keyId 选择语义**（待做）：卡侧 keyId→静态私钥表 + `MSE:Set KAT`/`MSE:Set AT`
+5. **AA 卡侧 ECDSA P-384/SHA-384**（Doc 9303-11 §6.1.2.3）：✅ 已实现。DGI `FF0D` 存 48 字节标量，
+   `DG15` 的 namedCurve 为 secp384r1；主机 `Dg15` 依曲线分派到 `Ecdsa.verifyP384`，签名 96 字节 plain
+   `r‖s`；`ecdsa384` 变体宣告 `id-ecdsa-plain-SHA384`。jcsl 集成已通（`sample-ecdsa384.perso`），
+   J3R180 真卡复测通过（2026-12-04，`LENGTH_EC_FP_384` / `SIG_CIPHER_ECDSA_PLAIN` SHA-384）。
+6. **多 CA 密钥 / keyId 选择语义**（待做）：卡侧 keyId→静态私钥表 + `MSE:Set KAT`/`MSE:Set AT`
    DO`84'` 选键，EF.CardSecurity 适配多 `ChipAuthenticationPublicKeyInfo`；主机按 keyId 取键（现取
    `get(0)`）。
 

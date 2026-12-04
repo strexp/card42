@@ -57,10 +57,14 @@ public final class ActiveAuthentication {
     public static boolean verifySignature(Dg15 dg15, byte[] rndIfd, byte[] signature)
             throws Exception {
         if (dg15.ecdsa) {
-            // ECDSA-SHA-256 over RND.IFD, TR-03111 plain r||s (Doc 9303-11
-            // §6.1.2.3); the self-contained P-256 verifier avoids a JCE EC
-            // provider dependency.
-            return Ecdsa.verify(rndIfd, dg15.ecPointW, signature);
+            // ECDSA over RND.IFD, TR-03111 plain r||s (Doc 9303-11 §6.1.2.3).
+            // The curve is declared by the DG15 SubjectPublicKeyInfo: P-256
+            // uses SHA-256, P-384 uses SHA-384.  The self-contained verifiers
+            // avoid a JCE EC provider dependency.
+            if (dg15.ecCurve == Dg15.EC_P384) {
+                return Ecdsa.verifyP384(rndIfd, dg15.ecPointW, signature);
+            }
+            return Ecdsa.verifyP256(rndIfd, dg15.ecPointW, signature);
         }
         return verifySignature(dg15.toPublicKey(), rndIfd, signature);
     }

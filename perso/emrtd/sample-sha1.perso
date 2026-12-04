@@ -13,8 +13,8 @@
 #   @dg <n> <hex>                EF.DG<n> content
 #   @sod <hex>                   EF.SOD content
 #   @aa <hex>                    RSA AA private key (modLen||mod||expLen||exp)
-#   @aa-ec <hex>                 ECDSA AA private scalar (P-256)
-#   @aa-alg sha1|sha256|ecdsa    AA signature algorithm
+#   @aa-ec <hex>                 ECDSA AA private scalar (P-256 32 / P-384 48 bytes)
+#   @aa-alg sha1|sha256|ecdsa256|ecdsa384  AA signature algorithm
 #   @ca <hex>                    CA static P-256 private scalar (DGI FF03)
 #   @cardsecurity <hex>          master-file EF.CardSecurity (DGI FF05)
 #   @ta-date <YYMMDD>            ICC current date (DGI FF08)
@@ -29,7 +29,7 @@
 #
 # The EF.SOD is signed by the DSC fixture (perso/emrtd/dsc.crt + dsc.key);
 # the AA/CA keys are throwaway demo keys.  NEVER use them on a real card.
-# Regenerate with `EmrtdPersoExporter -emit [-aa=<sha1|sha256|ecdsa>]`.
+# Regenerate with `EmrtdPersoExporter -emit [-aa=<sha1|sha256|ecdsa256|ecdsa384>]`.
 @instance A0000002471001
 @doc L898902C<
 @dob 690806
