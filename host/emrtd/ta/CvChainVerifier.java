@@ -42,13 +42,13 @@ public final class CvChainVerifier {
             boolean ok;
             if (issuer == null) {
                 // The trust anchor is an EC public point.
-                ok = Ecdsa.verify(cert.body(), trustAnchorPublicPointW, cert.signature());
+                ok = Ecdsa.verifyP256(cert.body(), trustAnchorPublicPointW, cert.signature());
             } else if (issuer.isRsa()) {
                 ok = RsaPss.verify(cert.body(),
                         RsaPss.publicKey(issuer.rsaModulus(), issuer.rsaExponent()),
                         cert.signature());
             } else {
-                ok = Ecdsa.verify(cert.body(), issuer.ecPublicKey(), cert.signature());
+                ok = Ecdsa.verifyP256(cert.body(), issuer.ecPublicKey(), cert.signature());
             }
             if (!ok) {
                 throw new IllegalStateException("CV certificate signature verification failed for "

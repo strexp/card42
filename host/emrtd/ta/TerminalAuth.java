@@ -114,7 +114,7 @@ public final class TerminalAuth {
             }
             signature = RsaPss.sign(input, terminalRsaKey);
         } else {
-            signature = Ecdsa.sign(input, terminalPrivateScalar, random);
+            signature = Ecdsa.signP256(input, terminalPrivateScalar, random);
         }
         ResponseAPDU auth = terminal.externalAuthenticate(signature);
         requireOk(auth, "EXTERNAL AUTHENTICATE");

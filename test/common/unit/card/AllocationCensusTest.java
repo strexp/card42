@@ -57,8 +57,13 @@ final class AllocationCensusTest {
      * ({@code KeyBuilder.buildKey}) and one {@code Signature.getInstance} in the
      * package-shared RetailMac; the simulator target never allocates them
      * because {@code CARD_TARGET=jcsl} sets {@code DES_MAC_ALG3_NATIVE=false}.
+     *
+     * 64: the ECDSA P-384 Active Authentication profile adds one
+     * {@code EC_FP_PRIVATE} key and one {@code SIG_CIPHER_ECDSA_PLAIN} signer,
+     * both built once in {@code AaCrypto}'s constructor (never during
+     * personalization), and only for the LDS1 role.
      */
-    private static final int PLATFORM_CEILING = 62;
+    private static final int PLATFORM_CEILING = 64;
 
     private static final Pattern NEW = Pattern.compile("\\bnew\\b");
     private static final Pattern TRANSIENT =

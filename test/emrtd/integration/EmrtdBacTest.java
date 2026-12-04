@@ -63,7 +63,8 @@ public final class EmrtdBacTest {
         Checks.check("SELECT LDS1", selected.getSW(), 0x9000);
 
         // DG15 is a public key and is readable without BAC; its type selects the
-        // AA signature length (RSA-2048 -> 256, ECDSA -> 64) and the verifier.
+        // AA signature length (RSA-2048 -> 256, ECDSA P-256 -> 64, P-384 -> 96)
+        // and the verifier.
         byte[] dg15 = LdsReader.read(terminal, LdsFileUtil.FID_DG15);
         Dg15 parsedDg15 = Dg15.parse(dg15);
         Checks.check("DG15 AA key present",
@@ -82,7 +83,7 @@ public final class EmrtdBacTest {
         Checks.check("extended-length INTERNAL AUTHENTICATE reaches the applet",
                 extended.getSW(), 0x9000);
         Checks.check("AA signature length", extended.getData().length,
-                parsedDg15.ecdsa ? 64 : 256);
+                parsedDg15.ecdsa ? 2 * parsedDg15.ecCoordinateLength() : 256);
 
         // The short-EF-identifier READ BINARY form is MANDATORY for the eMRTD
         // (Doc 9303-10 §3.6.3.2 Table 5) and is what most inspection

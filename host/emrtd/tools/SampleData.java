@@ -49,8 +49,10 @@ public final class SampleData {
     static final byte AA_ALGORITHM_SHA1 = (byte) 0x01;
     /** DGI FF0A value: RSA ISO/IEC 9796-2 Scheme 1 + SHA-256 (trailer option 2). */
     static final byte AA_ALGORITHM_SHA256 = (byte) 0x02;
-    /** DGI FF0A value: ECDSA-SHA-256 (P-256, plain r||s). */
-    static final byte AA_ALGORITHM_ECDSA = (byte) 0x03;
+    /** DGI FF0A value: ECDSA P-256 + SHA-256 (plain r||s). */
+    static final byte AA_ALGORITHM_ECDSA256 = (byte) 0x03;
+    /** DGI FF0A value: ECDSA P-384 + SHA-384 (plain r||s). */
+    static final byte AA_ALGORITHM_ECDSA384 = (byte) 0x04;
 
     private SampleData() {
     }
@@ -84,29 +86,43 @@ public final class SampleData {
         return generator.generateKeyPair();
     }
 
+    /** A fresh P-384 (secp384r1) AA key pair. */
+    static KeyPair generateP384Key() throws Exception {
+        KeyPairGenerator generator = KeyPairGenerator.getInstance("EC");
+        generator.initialize(new ECGenParameterSpec("secp384r1"));
+        return generator.generateKeyPair();
+    }
+
+    /** True for the ECDSA AA variants ({@code ecdsa256} P-256, {@code ecdsa384} P-384). */
+    static boolean isEcdsaAa(String aaAlgorithm) {
+        return "ecdsa256".equalsIgnoreCase(aaAlgorithm)
+                || "ecdsa384".equalsIgnoreCase(aaAlgorithm);
+    }
+
     /**
      * EF.CardAccess SecurityInfos: PACE ECDH-GM 3DES + AES-128 and CA ECDH
-     * 3DES + AES-128 always; for the ECDSA AA variant also
+     * 3DES + AES-128 always; for the ECDSA AA variants also
      * {@code ActiveAuthenticationInfo} (ICAO Doc 9303-11 §9.2.4, which is
      * REQUIRED only for ECDSA AA).
      */
     static byte[] cardAccessInfos(String aaAlgorithm) {
-        byte[] set = DerWriter.set(
+        if (isEcdsaAa(aaAlgorithm)) {
+            return DerWriter.set(
+                    paceInfo(SecurityInfo.ID_PACE_ECDH_GM_3DES),
+                    paceInfo(SecurityInfo.ID_PACE_ECDH_GM_AES_128),
+                    caInfo(SecurityInfo.ID_CA_ECDH_3DES),
+                    caInfo(SecurityInfo.ID_CA_ECDH_AES_128),
+                    // id-ecdsa-plain-SHA256 / id-ecdsa-plain-SHA384
+                    aaInfo("ecdsa384".equalsIgnoreCase(aaAlgorithm)
+                            ? "0.4.0.127.0.7.1.1.4.1.4" : "0.4.0.127.0.7.1.1.4.1.3"),
+                    taInfo());
+        }
+        return DerWriter.set(
                 paceInfo(SecurityInfo.ID_PACE_ECDH_GM_3DES),
                 paceInfo(SecurityInfo.ID_PACE_ECDH_GM_AES_128),
                 caInfo(SecurityInfo.ID_CA_ECDH_3DES),
                 caInfo(SecurityInfo.ID_CA_ECDH_AES_128),
                 taInfo());
-        if ("ecdsa".equalsIgnoreCase(aaAlgorithm)) {
-            set = DerWriter.set(
-                    paceInfo(SecurityInfo.ID_PACE_ECDH_GM_3DES),
-                    paceInfo(SecurityInfo.ID_PACE_ECDH_GM_AES_128),
-                    caInfo(SecurityInfo.ID_CA_ECDH_3DES),
-                    caInfo(SecurityInfo.ID_CA_ECDH_AES_128),
-                    aaInfo("0.4.0.127.0.7.1.1.4.1.3"), // id-ecdsa-plain-SHA256
-                    taInfo());
-        }
-        return set;
     }
 
     /** TerminalAuthenticationInfo SEQUENCE { id-TA, version 1 } (ICAO Doc 9303-11 §9.2.8). */
@@ -323,10 +339,19 @@ public final class SampleData {
     }
 
     static byte aaAlgorithmByte(String algorithm) {
-        if ("ecdsa".equalsIgnoreCase(algorithm)) {
-            return AA_ALGORITHM_ECDSA;
+        if ("sha1".equalsIgnoreCase(algorithm)) {
+            return AA_ALGORITHM_SHA1;
         }
-        return "sha256".equalsIgnoreCase(algorithm) ? AA_ALGORITHM_SHA256 : AA_ALGORITHM_SHA1;
+        if ("sha256".equalsIgnoreCase(algorithm)) {
+            return AA_ALGORITHM_SHA256;
+        }
+        if ("ecdsa256".equalsIgnoreCase(algorithm)) {
+            return AA_ALGORITHM_ECDSA256;
+        }
+        if ("ecdsa384".equalsIgnoreCase(algorithm)) {
+            return AA_ALGORITHM_ECDSA384;
+        }
+        throw new IllegalArgumentException("unknown AA algorithm: " + algorithm);
     }
 
     static byte[] sha256(byte[] data) throws Exception {

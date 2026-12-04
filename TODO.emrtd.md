@@ -41,6 +41,9 @@
     `VisaRecord` MRV 访问器；样例 DG3/4/5/7/16 按 Doc 9303-10 合规化；新增
     `EmrtdLdsParsersIntegrationTest`。矩阵与限制见
     [`docs/specs/emrtd/lds-parsers.md`](docs/specs/emrtd/lds-parsers.md)。
+  - **真卡 ECDSA P-384/SHA-384 AA（2026-12-04）**：J3R180（ACR1581 PICC，`pcsc`）部署
+    `sample-ecdsa384.perso`，全部 15 个 `EMRTD_SUITES` 通过；DG15 为 secp384r1、AA 签名 96 字节
+    plain `r||s`、PA/BAC/PACE/CA/TA/LDS2 全绿。`EmrtdPerfTest` 实测 AA ≈93 ms/次（PICC 非接触口）。
   - **真卡 / 互操作**：J3R180 安装、个性化与读取（接触、非接触）；项目工具与第三方独立
     主机库（BAC、LDS1 读取、PA、AA、PACE 两 profile、LDS2 CardAccess/CardSecurity）均通过。
   - **真卡堆耗尽修复**：`LdsFile`/`Lds2TransparentFile` 改为惰性按实际长度分配、`persoBuffer`
@@ -158,10 +161,11 @@
 ## 待办
 
 - [ ] **算法支持增量（可选，按 matrix §4）**：**第一期（PA PSS、AA SHA-256、CA AES-128）与第二期
-  AA ECDSA-SHA-256 已完成（2026-10-13）**，jcsl 与 J3R180 实测通过。样例改为按 AA 算法分档的
-  `perso/emrtd/sample-<aa>.perso`（`-emit -aa=`，`make perso-emrtd-emit`；默认
+  AA ECDSA P-256/SHA-256（2026-10-13）及 P-384/SHA-384（2026-12-04）已完成**，P-256/P-384 均已
+  在 jcsl 与 J3R180 实测通过。样例改为按 AA 算法分档的
+  `perso/emrtd/sample-<aa>.perso`（`-emit -aa=sha1|sha256|ecdsa256|ecdsa384`，`make perso-emrtd-emit`；默认
   `sample-sha256.perso`），每个 sample 同时含
-  PACE/CA 3DES+AES 与 ECDSA+RSA-PSS 两个 TA 信任点；`EmrtdPerfTest` 计时各算法。剩余：多 CA
+  PACE/CA 3DES+AES 与 ECDSA P-256 + RSA-PSS 两个 TA 信任点；`EmrtdPerfTest` 计时各算法。剩余：多 CA
   密钥/keyId 选择（第二期）；PACE ECDH-CAM、DH 版 CA、TA 非 SHA-1 变体、非标域参数/Brainpool
   （第三期，须先探针）。平台不可能项（AES-192/256、PACE DH-GM/IM）见 matrix §3；附加生物识别加密
   见「延后 / 范围外」。判据与复杂度/瞬态评估见

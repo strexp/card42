@@ -23,10 +23,10 @@
         card-uninstall card-keychange perso-emrtd-emit
 
 # Regenerates the AA-algorithm sample variants (perso/emrtd/sample-<aa>.perso,
-# aa = sha1 | sha256 | ecdsa; EMRTD_PERSO_SCRIPT defaults to sample-sha256).
-# Every sample carries all simultaneously-compatible algorithms; only AA is
-# selected here.
-EMRTD_AA_VARIANTS := sha1 sha256 ecdsa
+# aa = sha1 | sha256 | ecdsa256 | ecdsa384; EMRTD_PERSO_SCRIPT defaults to
+# sample-sha256).  Every sample carries all simultaneously-compatible
+# algorithms; only AA is selected here.
+EMRTD_AA_VARIANTS := sha1 sha256 ecdsa256 ecdsa384
 perso-emrtd-emit: $(HOST_STAMP)
 	@for aa in $(EMRTD_AA_VARIANTS); do \
 	  echo ">>> emit sample-$$aa.perso"; \

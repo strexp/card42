@@ -1,10 +1,11 @@
 # eMRTD (ICAO 9303) — card42-emrtd
 
 > eMRTD 实现的当前设计：LDS1 + BAC + ISO/IEC 7816-4 安全报文 + Passive Authentication +
-> Active Authentication（RSA ISO 9796-2 SHA-1/SHA-256 或 ECDSA-SHA-256，随样例变体），以及
+> Active Authentication（RSA ISO 9796-2 SHA-1/SHA-256，或 ECDSA P-256/SHA-256、P-384/SHA-384，
+> 随样例变体），以及
 > LDS2 应用、EF.CardAccess/SecurityInfo 解析、Chip
 > Authentication（ECDH，3DES / AES-128）、PACE（ECDH 通用映射，3DES 与 AES-128 宣告，MRZ 与 CAN）与
-> **Terminal Authentication（v1，ECDSA-SHA-256 / RSA-PSS-SHA-256；含 EF.CVCA 与 PACE 下发
+> **Terminal Authentication（v1，ECDSA P-256/SHA-256 / RSA-PSS-SHA-256；含 EF.CVCA 与 PACE 下发
 > CAR）**。EAC 1.11 的附加生物识别加密属 ICAO 范围外（Doc 9303-11 §7.2 未定义算法/密钥，
 > 见 [`algorithm-support.md`](algorithm-support.md) §5），不作为缺口
 > （[`TODO.emrtd.md`](../../../TODO.emrtd.md)）。TA 的决策与协议见
@@ -187,9 +188,11 @@ DG15 以 RFC 5280 `SubjectPublicKeyInfo` 存放 AA 公钥
 卡用个性化注入的 AA 私钥对消息 `M = RND.IC ‖ RND.IFD` 做 **ISO/IEC 9796-2 Digital
 Signature Scheme 1** 签名（消息恢复）：`RND.IC` 由卡生成（可恢复部分 M1），`RND.IFD` 为
 8 字节 INTERNAL AUTHENTICATE 挑战；SHA-1 用 trailer 选项 1（`0xBC`），SHA-256 用选项 2
-（`0x34CC`），算法由个性化 DGI `FF0A` 选择（`sample-sha1`/`sample-sha256`）。**ECDSA-SHA-256**
-（`FF0A=03`，`sample-ecdsa`，DGI `FF0D` 走 EC 私钥标量）签 **RND.IFD**（无消息恢复），DG15 存
-RFC 5480 EC SPKI，返回 TR-03111 plain `r‖s`（Doc 9303-11 §6.1.2.3）；主机用自包含 P-256 验签。
+（`0x34CC`），算法由个性化 DGI `FF0A` 选择（`sample-sha1`/`sample-sha256`）。**ECDSA P-256/SHA-256**
+（`FF0A=03`，`sample-ecdsa256`，DGI `FF0D` 走 32 字节 EC 私钥标量）和 **ECDSA P-384/SHA-384**
+（`FF0A=04`，`sample-ecdsa384`，DGI `FF0D` 走 48 字节标量）均签 **RND.IFD**（无消息恢复），DG15
+存 RFC 5480 EC SPKI（namedCurve = secp256r1 / secp384r1），返回 TR-03111 plain `r‖s`
+（Doc 9303-11 §6.1.2.3）；主机分别用自包含 P-256/P-384 验签。
 终端用 DG15 公钥做消息恢复并校验 `H(M)`（RSA）。256 字节
 RSA 签名装不进 SM 封装的短 APDU，故 AA 在明文下执行（DG15 为公钥，可无 BAC 读取）。
 
@@ -242,9 +245,9 @@ DGI 编号即目标 FID；两个项目 DGI 承载 BAC 与 AA 密钥材料：
 | `FF04` | PACE 密钥种子 SHA-1(MRZ_information)（20 字节，口令引用 `01`；**卡级**，包级 static） |
 | `FF05` | LDS1 主文件 EF.CardSecurity CMS SignedData（DGI 专用：DF 的 `011D` 已是 EF.SOD） |
 | `FF06` | PACE 口令编码 f(CAN) = 原始 CAN 字符（6 字节，口令引用 `02`；**卡级**，包级 static） |
-| `FF0A` | AA 签名算法（1 字节：`01` = ISO 9796-2 + SHA-1，`02` = + SHA-256，`03` = ECDSA-SHA-256） |
+| `FF0A` | AA 签名算法（1 字节：`01` = ISO 9796-2 + SHA-1，`02` = + SHA-256，`03` = ECDSA P-256/SHA-256，`04` = ECDSA P-384/SHA-384） |
 | `FF0B`/`FF0C` | RSA CVCA 信任点（TA，主/次）：`modLen(2)‖modulus‖expLen(2)‖exponent‖refLen(1)‖CAR‖[eff(6)]‖[auth(4)]` |
-| `FF0D` | ECDSA AA 私钥标量（P-256，32 字节） |
+| `FF0D` | ECDSA AA 私钥标量（P-256 32 字节或 P-384 48 字节） |
 | `<FID>` | EF 内容（DG1 `0101`、DG2 `0102`、DG14 `010E`、DG15 `010F`、COM `011E`、SOD `011D`、EF.CardAccess `011C` 等） |
 
 对 LDS2 角色，DGI 编号是透明 EF 的 FID；EF.CardAccess `011C` 与 EF.CardSecurity `011D`
@@ -269,7 +272,7 @@ DG14 由 `dg14` 按 §4.7.14 构造为 `6E { SecurityInfos }`，复用
 `CardSecurityBuilder.securityInfos` 生成的 `SET OF SecurityInfo`——EF.CardAccess 的 SecurityInfos
 加芯片静态 CA 公钥，与 EF.CardSecurity 的 eContent 同源。
 `LdsScript` 是人类可读输入格式；`perso/emrtd/sample-sha256.perso` 是默认演示集（另有
-`sample-sha1.perso`/`sample-ecdsa.perso`），
+`sample-sha1.perso`/`sample-ecdsa256.perso`/`sample-ecdsa384.perso`），
 `EmrtdPersoExporter -script=<path>` 个性化每个 `@instance` 段（`-emit` 打印内置样例脚本；
 无 `-script` 时用内置样例，头像取自 `-face=<path>`，默认 `perso/emrtd/portrait.png`）。
 LDS2 指令为 `@lds2 <role>`、`@cardaccess`、`@cardsecurity`、`@record <fid> <hex>`。
@@ -328,7 +331,7 @@ host/emrtd/
   ECDSA 与 RSA-PSS 链做 PACE→CA→TA，并读 CHAT 门控的 DG3/DG4。
 - `EmrtdPerfTest`（在套件内）— 打印各算法耗时：AA（随 `sample-<aa>` 变体）、PACE/CA 3DES vs
   AES-128 整段 DG2 读、TA ECDSA vs RSA-PSS；模拟器与真卡可对照。
-- 样例按 AA 算法分档：`perso/emrtd/sample-{sha1,sha256,ecdsa}.perso`（默认
+- 样例按 AA 算法分档：`perso/emrtd/sample-{sha1,sha256,ecdsa256,ecdsa384}.perso`（默认
   `sample-sha256.perso`），由 `make perso-emrtd-emit` 生成；个性化用
   `EMRTD_PERSO_SCRIPT=perso/emrtd/sample-<aa>.perso` 切换。
 
@@ -597,7 +600,7 @@ PACE（及需要的 TA）。
 ## 17. Terminal Authentication（v1, Doc 9303-11 §7.1, BSI TR-03110-3 A.7）
 
 TA 在 PACE 之后把终端授权绑定到 CA 会话，按 CHAT/应用授权位门控 LDS2（Doc 9303-10 §5.4）与
-LDS1 的 DG3/DG4。算法为 **ECDSA-SHA-256**（签名在线上是 TR-03111 **plain（r‖s）**），备选
+LDS1 的 DG3/DG4。算法为 **ECDSA P-256/SHA-256**（签名在线上是 TR-03111 **plain（r‖s）**），备选
 **RSA-PSS-SHA-256**（按证书 `7F49` 公钥 OID 选择；卡侧用 `Signature.ALG_RSA_SHA_256_PKCS1_PSS`，
 salt = SHA-256 长度）。卡侧
 `Signature.getInstance(ALG_SHA_256, SIG_CIPHER_ECDSA_PLAIN, PAD_NULL)` 直接验 plain，无需

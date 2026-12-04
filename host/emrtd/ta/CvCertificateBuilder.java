@@ -30,7 +30,7 @@ public final class CvCertificateBuilder {
         byte[] body = CvCertificateCodec.encodeBody(profileId, car,
                 CvCertificate.OID_TA_ECDSA_SHA_256, publicPointW, chr, role,
                 relativeAuthorization, effective, expiration, extensions);
-        byte[] signature = Ecdsa.sign(body, signerPrivateScalar, random);
+        byte[] signature = Ecdsa.signP256(body, signerPrivateScalar, random);
         return CvCertificateCodec.parse(CvCertificateCodec.encode(body, signature));
     }
 

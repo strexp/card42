@@ -5,6 +5,7 @@ import java.io.ByteArrayOutputStream;
 import card42.host.common.codec.DerWriter;
 import card42.host.common.codec.TlvWriter;
 import card42.host.common.crypto.P256;
+import card42.host.common.crypto.P384;
 import card42.host.common.util.Hex;
 import card42.host.emrtd.access.Bac;
 import card42.host.emrtd.access.Iso7816Sm;
@@ -46,6 +47,7 @@ final class EmrtdHostTest {
         paceOidValidation();
         dg2AndScript();
         p256();
+        p384();
         paceKdf();
     }
 
@@ -118,6 +120,27 @@ final class EmrtdHostTest {
         Asserts.rejects(() -> P256.decode(unreduced), "P-256 unreduced coordinate rejected");
 
         Asserts.rejects(() -> P256.decode(new byte[64]), "P-256 bad encoding rejected");
+    }
+
+    /** Basic invariants of the self-written P-384 arithmetic. */
+    private static void p384() {
+        P384.Point g = P384.generator();
+        Asserts.check(P384.isOnCurve(g), "P-384 generator on curve");
+        Asserts.check(P384.scalarMult(java.math.BigInteger.ONE, g).x.equals(P384.GX)
+                && P384.scalarMult(java.math.BigInteger.ONE, g).y.equals(P384.GY),
+                "1*G = G");
+        Asserts.check(P384.scalarMult(P384.N, g).infinity, "n*G = infinity");
+        P384.Point negG = P384.scalarMult(P384.N.subtract(java.math.BigInteger.ONE), g);
+        Asserts.check(negG.x.equals(P384.GX)
+                && negG.y.equals(P384.P.subtract(P384.GY)), "(n-1)*G = -G");
+        Asserts.check(P384.add(g, negG).infinity, "G + (-G) = infinity");
+        P384.Point p = P384.scalarMult(new java.math.BigInteger("1234567890"), g);
+        P384.Point q = P384.decode(P384.encode(p));
+        Asserts.check(p.x.equals(q.x) && p.y.equals(q.y), "P-384 encode/decode round trip");
+        byte[] offCurve = P384.encode(p);
+        offCurve[96] ^= 0x01;
+        Asserts.rejects(() -> P384.decode(offCurve), "P-384 off-curve point rejected");
+        Asserts.rejects(() -> P384.decode(new byte[96]), "P-384 bad encoding rejected");
     }
 
     /** Big-endian 32-byte copy of a non-negative value (test helper). */
@@ -283,25 +306,52 @@ final class EmrtdHostTest {
         Asserts.check(parsed.modulus.signum() > 0, "DG15 modulus present");
         Asserts.eq(65537, parsed.exponent.intValue(), "DG15 exponent");
 
-        // ECDSA DG15 + ECDSA Active Authentication (M = RND.IFD, plain r||s).
+        // ECDSA DG15 + Active Authentication (M = RND.IFD, plain r||s).
         try {
+            byte[] challenge = Hex.parse("0102030405060708");
+
+            // P-256/SHA-256.
             java.security.KeyPairGenerator generator =
                     java.security.KeyPairGenerator.getInstance("EC");
             generator.initialize(256);
             java.security.KeyPair ec = generator.generateKeyPair();
             Dg15 ecDg15 = Dg15.parse(tlv(0x6F, ec.getPublic().getEncoded()));
-            Asserts.check(ecDg15.ecdsa, "DG15 detects an ECDSA key");
-
-            byte[] challenge = Hex.parse("0102030405060708");
-            java.security.Signature signer = java.security.Signature.getInstance("SHA256withECDSA");
+            Asserts.check(ecDg15.ecdsa && ecDg15.ecCurve == Dg15.EC_P256,
+                    "DG15 detects a P-256 EC AA key");
+            java.security.Signature signer =
+                    java.security.Signature.getInstance("SHA256withECDSA");
             signer.initSign(ec.getPrivate());
             signer.update(challenge);
             byte[] plain = derToPlainEcdsa(signer.sign(), 32);
             Asserts.check(ActiveAuthentication.verifyEcdsa(ec.getPublic(), challenge, plain, "SHA-256"),
-                    "ECDSA AA verifies over RND.IFD");
+                    "ECDSA P-256 AA verifies over RND.IFD");
+            Asserts.check(ActiveAuthentication.verifySignature(ecDg15, challenge, plain),
+                    "ECDSA P-256 AA verifies through DG15 dispatch");
             Asserts.check(!ActiveAuthentication.verifyEcdsa(ec.getPublic(),
                             Hex.parse("0102030405060709"), plain, "SHA-256"),
-                    "ECDSA AA rejects a different challenge");
+                    "ECDSA P-256 AA rejects a different challenge");
+
+            // P-384/SHA-384.
+            java.security.KeyPairGenerator generator384 =
+                    java.security.KeyPairGenerator.getInstance("EC");
+            generator384.initialize(new java.security.spec.ECGenParameterSpec("secp384r1"));
+            java.security.KeyPair ec384 = generator384.generateKeyPair();
+            Dg15 ec384Dg15 = Dg15.parse(tlv(0x6F, ec384.getPublic().getEncoded()));
+            Asserts.check(ec384Dg15.ecdsa && ec384Dg15.ecCurve == Dg15.EC_P384,
+                    "DG15 detects a P-384 EC AA key");
+            java.security.Signature signer384 =
+                    java.security.Signature.getInstance("SHA384withECDSA");
+            signer384.initSign(ec384.getPrivate());
+            signer384.update(challenge);
+            byte[] plain384 = derToPlainEcdsa(signer384.sign(), 48);
+            Asserts.check(ActiveAuthentication.verifyEcdsa(ec384.getPublic(), challenge,
+                            plain384, "SHA-384"),
+                    "ECDSA P-384 AA verifies over RND.IFD");
+            Asserts.check(ActiveAuthentication.verifySignature(ec384Dg15, challenge, plain384),
+                    "ECDSA P-384 AA verifies through DG15 dispatch");
+            Asserts.check(!ActiveAuthentication.verifySignature(ec384Dg15,
+                            Hex.parse("0102030405060709"), plain384),
+                    "ECDSA P-384 AA rejects a different challenge");
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }

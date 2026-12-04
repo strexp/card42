@@ -70,6 +70,7 @@ UNIT_CARD_SRC := \
   $(CARD_EMRTD_DIR)/command/lds1/PsoVerifyCertificate.java $(CARD_EMRTD_DIR)/command/lds1/ReadBinary.java \
   $(CARD_EMRTD_DIR)/command/lds1/SelectFile.java \
   $(CARD_EMRTD_DIR)/crypto/AaCrypto.java $(CARD_EMRTD_DIR)/crypto/P256.java \
+  $(CARD_EMRTD_DIR)/crypto/P384.java \
   $(CARD_EMRTD_DIR)/crypto/Sha1Kdf.java \
   $(CARD_EMRTD_DIR)/lds/lds2/Lds2FileSystem.java $(CARD_EMRTD_DIR)/lds/lds2/Lds2RecordFile.java \
   $(CARD_EMRTD_DIR)/lds/common/PagedFile.java \

@@ -22,8 +22,8 @@ import card42.host.common.util.Hex;
  *   @dg &lt;n&gt; &lt;hex&gt;               EF.DG&lt;n&gt; content (DG1 mandatory)
  *   @sod &lt;hex&gt;                  EF.SOD content
  *   @aa &lt;hex&gt;                   AA private key (modLen || modulus || expLen || exponent)
- *   @aa-ec &lt;hex&gt;               AA ECDSA private scalar (P-256)
- *   @aa-alg sha1|sha256|ecdsa   AA signature algorithm (default sha1; DGI FF0A)
+ *   @aa-ec &lt;hex&gt;               AA ECDSA private scalar (P-256 32 / P-384 48 bytes)
+ *   @aa-alg sha1|sha256|ecdsa256|ecdsa384   AA signature algorithm (default sha1; DGI FF0A)
  *   @ca &lt;hex&gt;                   Chip Authentication P-256 private scalar (DGI FF03)
  *   @cardsecurity &lt;hex&gt;         LDS1 master-file EF.CardSecurity SignedData (DGI FF05)
  *   @ta-date &lt;YYMMDD&gt;           ICC current date (DGI FF08)
@@ -62,9 +62,10 @@ public final class LdsScript {
         public final Map<Integer, byte[]> dataGroups = new LinkedHashMap<Integer, byte[]>();
         public byte[] sod;
         public byte[] aaKey;
-        /** AA ECDSA private scalar (DGI FF0D), 32 bytes (P-256). */
+        /** AA ECDSA private scalar (DGI FF0D), 32 bytes (P-256) or 48 bytes (P-384). */
         public byte[] aaEcKey;
-        /** AA signature algorithm: {@code sha1} (default), {@code sha256} or {@code ecdsa}. */
+        /** AA signature algorithm: {@code sha1} (default), {@code sha256},
+         * {@code ecdsa256} (P-256) or {@code ecdsa384} (P-384). */
         public String aaAlgorithm = "sha1";
         /** Chip Authentication static P-256 private scalar (DGI FF03). */
         public byte[] caKey;
